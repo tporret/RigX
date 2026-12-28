@@ -2,9 +2,9 @@
 
 RigX is a Windows guitar rig, effects host and practice tool. Run the standalone app with an audio interface or load RigX as a VST3 effect in a DAW.
 
-**New in the 0.3.0 source build:** Monitor stereo input and output peaks, spot late audio blocks, load pedal captures with NAM Pedal and add room impulses with IR Reverb.
+**New in the 0.3.0 release:** Monitor stereo input and output peaks, spot late audio blocks, load pedal captures with NAM Pedal and add room impulses with IR Reverb.
 
-[Download the published RigX v0.2.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.2.0/RigX-v0.2.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.2.0)
+[Download the published RigX v0.3.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.3.0/RigX-v0.3.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.3.0)
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
