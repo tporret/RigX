@@ -13,8 +13,8 @@ float gain(float db)
 }
 
 ModelNode::ModelNode(ModelSettings& settings, const GateSettings& detector,
-                     const juce::AudioBuffer<float>& tap, int latency)
-    : controls(settings), gate(detector, tap), delay(2, latency) {}
+                     const juce::AudioBuffer<float>& tap, int latency, bool pedalMode)
+    : controls(settings), gate(detector, tap), pedal(pedalMode), delay(2, latency) {}
 
 ModelNode::~ModelNode()
 {
@@ -38,6 +38,8 @@ void ModelNode::publish(std::unique_ptr<Capture> next)
 void ModelNode::prepare(double rate, int size)
 {
     sampleRate = rate;
+    blend.reset(rate,0.01);
+    blend.setCurrentAndTargetValue(pedal?controls.pedalMix.load():1.f);
     scratch.setSize(4, size);
     delay.clear();
     cursor = 0;
@@ -46,10 +48,10 @@ void ModelNode::prepare(double rate, int size)
     coefficient = 1.0f - std::exp(-juce::MathConstants<float>::twoPi * 800.0f / static_cast<float>(rate));
     for (auto* smoother : { &inputGain, &outputGain, &highGain, &lowGain })
         smoother->reset(rate, 0.01);
-    inputGain.setCurrentAndTargetValue(gain(controls.inputDb) * gain(controls.interfaceDbu - 12.0f));
-    outputGain.setCurrentAndTargetValue(gain(controls.outputDb));
-    lowGain.setCurrentAndTargetValue(gain(controls.lowDb));
-    highGain.setCurrentAndTargetValue(gain(controls.highDb));
+    inputGain.setCurrentAndTargetValue(pedal ? gain(controls.drive) : gain(controls.inputDb) * gain(controls.interfaceDbu - 12.0f));
+    outputGain.setCurrentAndTargetValue(gain(pedal?controls.level:controls.outputDb));
+    lowGain.setCurrentAndTargetValue(gain(pedal?controls.bass:controls.lowDb));
+    highGain.setCurrentAndTargetValue(gain(pedal?controls.treble:controls.highDb));
     fade.reset(rate, 0.01);
     if (incoming && incoming->sampleRate != rate)
     {
@@ -97,16 +99,17 @@ void ModelNode::process(juce::AudioBuffer<float>& audio) noexcept
     const auto count = audio.getNumSamples();
     const auto latency = latencySamples();
     const bool dryOnly = ! incoming && ! active;
-    if (! dryOnly && controls.gateEnabled)
+    if (pedal) blend.setTargetValue(controls.pedalMix);
+    if (!pedal && ! dryOnly && controls.gateEnabled)
         gate.process(audio);
-    inputGain.setTargetValue(gain(controls.inputDb) * gain(controls.interfaceDbu - 12.0f));
-    outputGain.setTargetValue(gain(controls.outputDb));
-    lowGain.setTargetValue(gain(controls.lowDb));
-    highGain.setTargetValue(gain(controls.highDb));
+    inputGain.setTargetValue(pedal ? gain(controls.drive) : gain(controls.inputDb) * gain(controls.interfaceDbu - 12.0f));
+    outputGain.setTargetValue(gain(pedal?controls.level:controls.outputDb));
+    lowGain.setTargetValue(gain(pedal?controls.bass:controls.lowDb));
+    highGain.setTargetValue(gain(pedal?controls.treble:controls.highDb));
     for (int i = 0; i < count; ++i)
         scratch.setSample(0, i, (audio.getSample(0, i) + audio.getSample(1, i)) * 0.5f * inputGain.getNextValue());
     // Align the initial dry-to-model fade with the converter's group delay.
-    if (! active && latency > 0)
+    if ((!active || pedal) && latency > 0)
         for (int i = 0; i < count; ++i)
         {
             for (int ch = 0; ch < 2; ++ch)
@@ -130,8 +133,9 @@ void ModelNode::process(juce::AudioBuffer<float>& audio) noexcept
         low += coefficient * (x - low);
         const float y = (low * lowGain.getNextValue() + (x - low) * highGain.getNextValue())
                         * outputGain.getNextValue();
+        const float amount=(haveActive?1.f:t)*blend.getNextValue();
         for (int ch = 0; ch < 2; ++ch)
-            audio.setSample(ch, i, haveActive ? y : std::lerp(audio.getSample(ch, i), y, t));
+            audio.setSample(ch, i, std::lerp(audio.getSample(ch, i), y, amount));
     }
     if (incoming && ! fade.isSmoothing())
     {

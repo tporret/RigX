@@ -100,7 +100,7 @@ int group(const rigx::GraphEngine& graph, std::size_t slot)
         return group(fx->descriptor().category);
     if (const auto* effect = rigx::nativeEffect(type))
         return group(effect->category, type);
-    return group(type == T::gate ? "Dynamics" : type == T::dualIR ? "IR" : type == T::nam ? "NAM"
+    return group(type==T::namPedal ? "Drive" : type==T::irReverb ? "Reverb" : type == T::gate ? "Dynamics" : type == T::dualIR ? "IR" : type == T::nam ? "NAM"
                  : type == T::aidax ? "AIDA-X" : "");
 }
 }

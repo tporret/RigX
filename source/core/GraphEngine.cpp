@@ -424,12 +424,12 @@ juce::Result GraphEngine::selectBuiltIn(std::size_t index, BuiltInType type,
     if (index >= plan.count)
         return juce::Result::fail("Invalid routing position.");
 
-    if (type == BuiltInType::nam || type == BuiltInType::aidax)
+    if (type == BuiltInType::nam || type == BuiltInType::namPedal || type == BuiltInType::aidax)
     {
         const double rate = hostRate.load();
         if (rate <= 0)
             return juce::Result::fail("Prepare audio before selecting a capture.");
-        const bool nam = type == BuiltInType::nam;
+        const bool nam = type != BuiltInType::aidax;
         if (! nam && slots[index].path == SignalPath::post)
             return juce::Result::fail("AIDA-X requires a Pre or parallel slot.");
         if (! a.hasFileExtension(nam ? "nam" : "aidax;json"))
@@ -456,6 +456,12 @@ juce::Result GraphEngine::selectBuiltIn(std::size_t index, BuiltInType type,
     std::unique_ptr<SlotProcess> node;
     if (type == BuiltInType::gate)
         node = std::make_unique<GateNode>(gates[index], inputTap);
+    else if (type == BuiltInType::irReverb)
+    {
+        auto verb=std::make_unique<IRReverbNode>(reverbs[index]);
+        if (auto result=verb->load(a); result.failed()) return result;
+        node=std::move(verb);
+    }
     else if (type == BuiltInType::dualIR)
     {
         auto cabinet = std::make_unique<IRLoaderNode>(cabinets[index]);
@@ -556,9 +562,9 @@ std::optional<juce::Result> GraphEngine::modelLoadResult(std::size_t index)
         return slot.result = juce::Result::fail("Audio rate changed during capture load.");
     const auto type = slot.requested;
     const auto file = slot.file;
-    if (! slot.node || slot.node->latencySamples() != capture->latency)
+    if (! slot.node || (slots[index].type==BuiltInType::namPedal)!=(type==BuiltInType::namPedal) || slot.node->latencySamples() != capture->latency)
     {
-        auto node = std::make_unique<ModelNode>(models[index], gates[index], inputTap, capture->latency);
+        auto node = std::make_unique<ModelNode>(models[index], gates[index], inputTap, capture->latency, type==BuiltInType::namPedal);
         auto* raw = node.get();
         node->publish(std::move(capture));
         if (! replaceSlot(index, std::move(node)))
@@ -726,6 +732,7 @@ void GraphEngine::exchangeSlots(std::size_t a, std::size_t b)
     gates.exchange(a, b);
     effects.exchange(a, b);
     cabinets.exchange(a, b);
+    reverbs.exchange(a, b);
     models.exchange(a, b);
 }
 

@@ -1,8 +1,10 @@
-# RigX
+# RigX 0.3.0
 
 RigX is a Windows guitar rig, effects host and practice tool. Run the standalone app with an audio interface or load RigX as a VST3 effect in a DAW.
 
-[Download RigX v0.2.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.2.0/RigX-v0.2.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.2.0)
+**New in the 0.3.0 source build:** Monitor stereo input and output peaks, spot late audio blocks, load pedal captures with NAM Pedal and add room impulses with IR Reverb.
+
+[Download the published RigX v0.2.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.2.0/RigX-v0.2.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.2.0)
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
@@ -14,6 +16,24 @@ The 15 factory presets require six **separate** NAM downloads. Follow the [captu
 2. Open **Rig**, select an empty slot and choose a block from **Library**. Start with Serial for a single chain. Choose parallel paths, cascaded splits or Nested Dual to blend multiple tones. RigX compensates for reported processing latency across branches.
 3. Choose **NAM Capture Loader** to open a `.nam` file directly. No separate NAM plugin is required. **AIDA-X Loader** loads compatible models. Add **Dual-IR Cabinet** after an amp-only capture to blend two cabinet impulse responses.
 4. Select a block to edit its faceplate. Use **Open Native UI** for hosted effects that provide an editor. Use **Save** to store your rig as a `.rigx` preset.
+
+## Audio timing
+
+The toolbar CPU percentage is a moving average. A red LATE indicator means a RigX processing call took at least one buffer period. At 48 kHz and 128 samples that is 2.67 ms. IN and OUT indicate full-scale peaks separately. Driver interruptions outside RigX can still cause dropouts without lighting LATE.
+
+## Pedal captures and reverb impulses
+
+- Under **Drive**, choose **NAM Pedal** and open a pedal-only .nam file before your amp. Drive trims the signal into the recorded setting. Low and High shape the output. Mix blends in the latency-aligned dry signal.
+- Under **Reverb**, choose **IR Reverb** after your cabinet and open a mono or stereo .wav impulse (up to 30 seconds). Start at 25% Mix or use 100% on a wet return. Level controls the wet signal. Decay at maximum preserves the original tail. Turn it down to blend in a damped version. Static impulses cannot recreate evolving pitch shifts or modulation.
+- Use the file menu or arrows on either faceplate to step through the folder. Browse changes folders. Save the rig and keep the selected files at their saved paths. Use **Dual-IR Cabinet** for speaker impulses.
+
+## Stereo level meters
+
+**IN** shows the incoming L/R channels before RigX input selection. **OUT** shows the final L/R signal after the rig, Jam, master limiter and tuner mute. With a guitar plugged into input 1 and Mono left selected, only the left input meter may move while both output meters respond.
+
+The bars show sample peaks from -60 to 0 dBFS. Amber starts at -12 and red at -3. White markers and numbers hold each peak for 1.5 seconds. A red lamp beside a channel stays on if a sample reaches 0 dBFS. Click the meter area to reset holds and lamps. These are sample peaks, distinct from the master limiter's true-peak estimate.
+
+Play your loudest passage. If IN clips, reduce interface gain. If only OUT clips, check the rig output, parallel mixer levels and Jam volume. Click to clear the lamps and check again.
 
 ## New rigs and routing templates
 
@@ -95,11 +115,11 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 | Family | Blocks |
 | --- | --- |
 | Dynamics | Latch (Noise Gate), Silence, Squeeze, Ceiling |
-| Boost, drive and distortion | Lift, Verdant, Honeycomb (Yellow Drive), Riot, Velvet, Chainsaw |
+| Boost, drive and distortion | Lift, Verdant, Honeycomb (Yellow Drive), Riot, Velvet, Chainsaw, NAM Pedal |
 | EQ | Contour |
 | Modulation | Lagoon (Blue Chorus), Dimension, Mach One (Jet Flange), Sunspin (Warm Phase), Flux |
 | Delay | Patina (Bucket Delay), Parallax (MicroPitch Delay), Prism (Crystals Reverse Delay), Nebula |
-| Reverb | Afterglow (Ambient FDN Verb), Ethereal |
+| Reverb | Afterglow (Ambient FDN Verb), Ethereal, IR Reverb |
 | Utility | Transpose, Relay (Pre-Amp Looper) |
 | Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), Baffle (Dual-IR Cabinet) |
 | Routing | Fork (Splitter), Alloy (Mixer) |

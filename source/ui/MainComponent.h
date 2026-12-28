@@ -7,6 +7,7 @@
 #include "CustomLookAndFeel.h"
 #include "JamPanel.h"
 #include "TunerPanel.h"
+#include "StereoMeters.h"
 
 class RigXAudioProcessorEditor final : public juce::AudioProcessorEditor,
                                       public juce::DragAndDropContainer, private juce::Timer
@@ -84,8 +85,8 @@ private:
     void midiMenu(juce::String,juce::Rectangle<int>);
     void midiTick();
     std::array<bool, rigx::GraphEngine::slotCount> pending {};
-    juce::Rectangle<int> meters;
-    int input = 0, output = 0;
+    StereoMeters meters;
+    int late = 0;
     bool busy = false;
     juce::TooltipWindow tips { this, 700 };
 };

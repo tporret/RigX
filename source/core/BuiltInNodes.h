@@ -10,7 +10,7 @@ namespace rigx
 {
 enum class BuiltInType { empty, gate, dualIR, splitter, mixer, nam, aidax, hosted,
                          squeeze, lift, verdant, riot, velvet, contour, yellowDrive, chainsaw,
-                         blueChorus, dimension, jetFlange, warmPhase, bucketDelay, looper, ambientFdnVerb, microPitchDelay, crystalsReverseDelay, ceiling, flux, nebula, transpose, ethereal, silence };
+                         blueChorus, dimension, jetFlange, warmPhase, bucketDelay, looper, ambientFdnVerb, microPitchDelay, crystalsReverseDelay, ceiling, flux, nebula, transpose, ethereal, silence, namPedal, irReverb };
 enum class SplitMode { simple, crossover };
 
 struct GateSettings
@@ -83,6 +83,7 @@ public:
     void process(juce::AudioBuffer<float>&) noexcept override;
 
 private:
+    friend class IRReverbNode;
     struct Filter
     {
         void prepare(double, float);
@@ -97,6 +98,35 @@ private:
     juce::AudioBuffer<float> scratch, dry;
     juce::SmoothedValue<float> blend, polarityA, polarityB, cabinetMix;
     Filter preHP, preLP, postHP, postLP;
+};
+
+struct ReverbIRSettings
+{
+    std::atomic<float> input{0},level{0},mix{0.25f},delay{0},decay{1},lowCut{80},highCut{12000};
+};
+
+class IRReverbNode final : public SlotProcess
+{
+public:
+    explicit IRReverbNode(const ReverbIRSettings& s) : controls(s) {}
+    juce::Result load(const juce::File&);
+    void prepare(double,int) override;
+    void process(juce::AudioBuffer<float>&) noexcept override;
+    double tailSeconds() const noexcept override { return duration+0.25; }
+    void resetTail() noexcept override;
+private:
+    using Engine=juce::dsp::Convolution;
+    const ReverbIRSettings& controls;
+    static constexpr int partition=512;
+    juce::dsp::ConvolutionMessageQueue queue;
+    Engine lanes[4]{{Engine::NonUniform{partition},queue},{Engine::NonUniform{partition},queue},
+                    {Engine::NonUniform{partition},queue},{Engine::NonUniform{partition},queue}};
+    IRLoaderNode::Filter hp,lp;
+    juce::AudioBuffer<float> dry,early,ring;
+    juce::SmoothedValue<float> input,output,mix,delay,decay;
+    double duration=0;
+    float samplesPerMs=0;
+    int cursor=0;
 };
 
 class BuiltInNode : public juce::AudioProcessor

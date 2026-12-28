@@ -170,6 +170,128 @@ void IRLoaderNode::process(juce::AudioBuffer<float>& audio) noexcept
         }
 }
 
+juce::Result IRReverbNode::load(const juce::File& file)
+{
+    juce::WavAudioFormat wav;
+    auto stream=file.createInputStream();
+    std::unique_ptr<juce::AudioFormatReader> reader(stream?wav.createReaderFor(stream.release(),true):nullptr);
+    if (!reader || reader->numChannels<1 || reader->numChannels>2 || reader->sampleRate<8000
+        || reader->sampleRate>384000 || reader->lengthInSamples<1
+        || reader->lengthInSamples>reader->sampleRate*30)
+        return juce::Result::fail("Choose a mono or stereo WAV impulse up to 30 seconds.");
+    int n=int(reader->lengthInSamples);
+    juce::AudioBuffer<float> samples(int(reader->numChannels),n);
+    if (!reader->read(&samples,0,n,0,true,true))
+        return juce::Result::fail("Cannot read "+file.getFileName());
+    duration=n/reader->sampleRate;
+    double energy=0;
+    for (int c=0;c<samples.getNumChannels();++c)
+    {
+        double sum=0;
+        for (int i=0;i<n;++i)
+        {
+            double x=samples.getSample(c,i);
+            sum+=x*x;
+        }
+        if (!std::isfinite(sum)) return juce::Result::fail("Invalid IR samples.");
+        energy=std::max(energy,sum);
+    }
+    if (energy<1.e-15) return juce::Result::fail("The impulse is silent.");
+    samples.applyGain(float(1/std::sqrt(energy)));
+    // Full L/R, then damped L/R. Preserve each stereo channel independently.
+    for (int i=0;i<4;++i)
+    {
+        juce::AudioBuffer<float> mono(1,n);
+        mono.copyFrom(0,0,samples,(i%2)%samples.getNumChannels(),0,n);
+        if (i>=2)
+            for (int j=0;j<n;++j) mono.setSample(0,j,mono.getSample(0,j)*float(std::exp(-12.0*j/n)));
+        lanes[i].loadImpulseResponse(std::move(mono),reader->sampleRate,Engine::Stereo::no,
+                                     Engine::Trim::no,Engine::Normalise::no);
+    }
+    return juce::Result::ok();
+}
+
+void IRReverbNode::prepare(double rate,int size)
+{
+    for (auto& lane:lanes) lane.prepare({rate,juce::uint32(size),1});
+    dry.setSize(2,size);
+    early.setSize(2,size);
+    ring.setSize(2,int(rate*0.25)+3);
+    samplesPerMs=float(rate/1000);
+    initialise(input,rate,juce::Decibels::decibelsToGain(controls.input.load()));
+    initialise(output,rate,juce::Decibels::decibelsToGain(controls.level.load()));
+    initialise(mix,rate,controls.mix);
+    initialise(delay,rate,controls.delay*samplesPerMs);
+    initialise(decay,rate,controls.decay);
+    hp.prepare(rate,controls.lowCut);
+    lp.prepare(rate,controls.highCut);
+    resetTail();
+}
+
+void IRReverbNode::resetTail() noexcept
+{
+    // The tail FFT runs every 512 samples. Discard a different amount of
+    // leading silence per lane to stagger work without delaying the signal.
+    early.clear();
+    for (int i=0;i<4;++i)
+    {
+        lanes[i].reset();
+        for (int left=i*partition/4;left>0 && early.getNumSamples()>0;)
+        {
+            const int n=std::min(left,early.getNumSamples());
+            auto zeros=juce::dsp::AudioBlock<float>(early).getSingleChannelBlock(0).getSubBlock(0,size_t(n));
+            lanes[i].process(juce::dsp::ProcessContextReplacing<float>(zeros));
+            left-=n;
+        }
+    }
+    ring.clear();
+    cursor=0;
+    for (auto* filter:{&hp,&lp}) filter->state[0]=filter->state[1]=0;
+}
+
+void IRReverbNode::process(juce::AudioBuffer<float>& audio) noexcept
+{
+    int n=audio.getNumSamples(),length=ring.getNumSamples();
+    input.setTargetValue(juce::Decibels::decibelsToGain(controls.input.load()));
+    output.setTargetValue(juce::Decibels::decibelsToGain(controls.level.load()));
+    mix.setTargetValue(controls.mix);
+    delay.setTargetValue(juce::jlimit(0.f,250.f,controls.delay.load())*samplesPerMs);
+    decay.setTargetValue(controls.decay);
+    for (int i=0;i<n;++i)
+    {
+        float d=delay.getNextValue(),gain=input.getNextValue();
+        int a=(cursor+length-int(d))%length,b=(a+length-1)%length;
+        for (int c=0;c<2;++c)
+        {
+            float x=audio.getSample(c,i);
+            dry.setSample(c,i,x);
+            ring.setSample(c,cursor,x*gain);
+            audio.setSample(c,i,std::lerp(ring.getSample(c,a),ring.getSample(c,b),d-int(d)));
+        }
+        cursor=(cursor+1)%length;
+    }
+    juce::dsp::AudioBlock<float> a(audio);
+    auto b=juce::dsp::AudioBlock<float>(early).getSubBlock(0,a.getNumSamples());
+    b.copyFrom(a);
+    for (int i=0;i<4;++i)
+    {
+        auto channel=(i<2?a:b).getSingleChannelBlock(size_t(i%2));
+        lanes[i].process(juce::dsp::ProcessContextReplacing<float>(channel));
+    }
+    for (int i=0;i<n;++i)
+    {
+        float t=decay.getNextValue();
+        for (int c=0;c<2;++c) audio.setSample(c,i,std::lerp(early.getSample(c,i),audio.getSample(c,i),t));
+    }
+    hp.apply(audio,controls.lowCut,true);
+    lp.apply(audio,controls.highCut,false);
+    for (int i=0;i<n;++i)
+    {
+        float t=mix.getNextValue(),gain=output.getNextValue();
+        for (int c=0;c<2;++c) audio.setSample(c,i,std::lerp(dry.getSample(c,i),gain*audio.getSample(c,i),t));
+    }
+}
+
 BuiltInNode::BuiltInNode(const juce::String& name, const BusesProperties& buses)
     : AudioProcessor(buses), nodeName(name) {}
 

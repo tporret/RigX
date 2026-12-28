@@ -36,6 +36,10 @@ Place place(rigx::BuiltInType type, const juce::String& label)
             if (label == "HPF") return { "Low", label };
             if (label == "LPF") return { "High", label };
             return { label.upToLastOccurrenceOf(" ", false, false), label.fromLastOccurrenceOf(" ", false, false) };
+        case T::namPedal:
+            return {any({"Low","High"})?"Tone":label=="Drive"?"Input":"Output",label};
+        case T::irReverb:
+            return {any({"Low cut","High cut"})?"Filter":any({"Mix","Level"})?"Output":"Space",label};
         case T::dualIR:
             if (head == "Pre" || head == "Post")
                 return { head + " filter", rest };
@@ -470,6 +474,17 @@ BlockFaceplateView::BlockFaceplateView(rigx::GraphEngine& g) : graph(g), strip(s
     calibration->beforeEdit=[this]{ if(beforeEdit) beforeEdit(); };
     addChildComponent(*calibration);
     addAndMakeVisible(viewport);
+    for (auto* b:{&previous,&next,&browse}) addChildComponent(b);
+    addChildComponent(captures);
+    auto choose=[this](int offset)
+    {
+        int n=files.size();
+        if (loadAsset && n) loadAsset(index,panelType,files[(captures.getSelectedItemIndex()+offset+n)%n]);
+    };
+    previous.onClick=[choose]{choose(-1);};
+    next.onClick=[choose]{choose(1);};
+    captures.onChange=[choose]{choose(0);};
+    browse.onClick=[this]{ if (loadAsset) loadAsset(index,panelType,{}); };
     for (auto* button : { &power, &native, &clear })
     {
         addAndMakeVisible(button);
@@ -533,6 +548,21 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
     const auto* slot = graph.getSlot(i);
     const auto type = slot ? slot->type : i % 2 == 0 ? T::splitter : T::mixer;
     panelType=type;
+    const bool pedal=type==T::namPedal || type==T::irReverb;
+    for (auto* b:{&previous,&next,&browse}) b->setVisible(pedal);
+    captures.setVisible(pedal);
+    captures.clear(juce::dontSendNotification);
+    files.clear();
+    if (pedal && slot && slot->fileA.existsAsFile())
+    {
+        files=slot->fileA.getParentDirectory().findChildFiles(juce::File::findFiles,false,
+                                                             type==T::namPedal?"*.nam":"*.wav");
+        files.sort();
+        for (int j=0;j<files.size();++j) captures.addItem(files[j].getFileNameWithoutExtension(),j+1);
+        captures.setSelectedItemIndex(files.indexOf(slot->fileA),juce::dontSendNotification);
+        previous.setEnabled(files.size()>1);
+        next.setEnabled(files.size()>1);
+    }
     const auto* effect = rigx::nativeEffect(type);
     const bool loaded = slot && slot->occupied;
     if(loaded && type==T::nam && !slot->unavailable.isObject()) calibration->attach(i);
@@ -557,6 +587,7 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
         if(title!=style->name && slot && named)
             title=juce::String(style->name)+"  /  "+title;
     }
+    if (pedal) title=type==T::namPedal?"NAM Pedal":"IR Reverb";
     native.setVisible(bound && bound->hasEditor());
     clear.setVisible(loaded);
     power.setVisible(loaded);
@@ -636,6 +667,14 @@ void BlockFaceplateView::resized()
             button->setBounds(bar.removeFromRight(button == &clear ? 74 : button == &native ? 122 : 100));
             bar.removeFromRight(6);
         }
+    if (captures.isVisible())
+    {
+        browse.setBounds(bar.removeFromRight(74));
+        bar.removeFromRight(4);
+        next.setBounds(bar.removeFromRight(30));
+        captures.setBounds(bar.removeFromRight(juce::jlimit(60,350,bar.getWidth()-195)).reduced(3,0));
+        previous.setBounds(bar.removeFromRight(30));
+    }
     if(calibration->isVisible()) calibration->setBounds(r.removeFromTop(60));
     viewport.setBounds(r.reduced(8, 4));
     if (loopPanel)
@@ -736,7 +775,7 @@ void BlockFaceplateView::paint(juce::Graphics& g)
     g.setColour(rule.withAlpha(0.6f));
     g.fillRect(0, headerHeight, getWidth(), 1);
 
-    int limit = getWidth() - ui::margin;
+    int limit = captures.isVisible()?previous.getX()-8:getWidth()-ui::margin;
     for (const auto* button : { &power, &native, &clear })
         if (button->isVisible())
             limit = std::min(limit, button->getX() - 12);

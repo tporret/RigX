@@ -16,6 +16,7 @@ public:
     void detach();
     std::function<void()> beforeEdit, clearSlot, toggleBypass;
     std::function<void(juce::String)> error;
+    std::function<void(size_t,rigx::BuiltInType,juce::File)> loadAsset;
 private:
     struct Dial;
     struct Group;
@@ -33,6 +34,9 @@ private:
     std::unique_ptr<LooperPanel> loopPanel;
     std::unique_ptr<CalibrationPanel> calibration;
     juce::Viewport viewport;
+    juce::ComboBox captures;
+    juce::TextButton previous{"<"},next{">"},browse{"Browse"};
+    juce::Array<juce::File> files;
     juce::TextButton power { "Bypass" }, native { "Open Native UI" }, clear { "Remove" };
     std::vector<std::unique_ptr<Dial>> controls;
     std::vector<Group> groups;

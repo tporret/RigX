@@ -249,6 +249,26 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
         toggle("Stereo link", g.stereoLink);
         toggle("RMS", g.rms);
     }
+    if (type == BuiltInType::namPedal)
+    {
+        auto& m=graph.models[i];
+        knob("Drive",m.drive,-24,24," dB");
+        knob("Low",m.bass,-12,12," dB");
+        knob("High",m.treble,-12,12," dB");
+        knob("Mix",m.pedalMix,0,1,"");
+        knob("Level",m.level,-24,24," dB");
+    }
+    if (type == BuiltInType::irReverb)
+    {
+        auto& v=graph.reverbs[i];
+        knob("Input",v.input,-24,12," dB");
+        knob("Pre-delay",v.delay,0,250," ms");
+        knob("Decay",v.decay,0,1,"");
+        knob("Low cut",v.lowCut,0,1000," Hz");
+        knob("High cut",v.highCut,0,20000," Hz");
+        knob("Mix",v.mix,0,1,"");
+        knob("Level",v.level,-24,12," dB");
+    }
     if (type == BuiltInType::dualIR)
     {
         auto& cab = graph.cabinets[i];
@@ -279,7 +299,7 @@ namespace
 const juce::StringArray kinds { "empty", "gate", "dualIR", "splitter", "mixer", "nam", "aidax", "hosted",
                                 "squeeze", "lift", "verdant", "riot", "velvet", "contour",
                                 "yellowDrive", "chainsaw", "blueChorus", "dimension", "jetFlange",
-                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence" };
+                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb" };
 
 std::vector<Binding> routingControls(GraphEngine& graph, const RoutingPlan& plan)
 {
@@ -444,7 +464,7 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
         juce::File a, b;
         juce::PluginDescription plugin;
         std::unique_ptr<HostedEffect> effect;
-        std::unique_ptr<IRLoaderNode> cabinet;
+        std::unique_ptr<SlotProcess> cabinet;
         std::unique_ptr<Capture> model;
         bool missing=false;
         std::vector<Binding> controls;
@@ -530,7 +550,9 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
         else
         {
             fx = nullptr;
-            if (p.type == BuiltInType::nam || p.type == BuiltInType::aidax || p.type == BuiltInType::dualIR)
+            const bool nam=p.type==BuiltInType::nam || p.type==BuiltInType::namPedal;
+            const bool model=nam || p.type==BuiltInType::aidax;
+            if (model || p.type==BuiltInType::irReverb || p.type==BuiltInType::dualIR)
             {
                 auto a = item["a"].toString(), b = item["b"].toString();
                 if (p.type==BuiltInType::nam && a.startsWith("factory://"))
@@ -550,19 +572,19 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                     || (p.type == BuiltInType::dualIR && (! juce::File::isAbsolutePath(b)
                         || ! (p.b = juce::File(b)).existsAsFile()))
                     || (p.type == BuiltInType::aidax && (plan.pathFor(i) == SignalPath::post || ! p.a.hasFileExtension("aidax;json")))
-                    || (p.type == BuiltInType::nam && ! p.a.hasFileExtension("nam"))
+                    || (nam && ! p.a.hasFileExtension("nam"))
                     || graph.hostRate.load() <= 0)
                     return juce::Result::fail("Missing or incompatible asset: " + a);
                 p.replace |= p.a != s.fileA || p.b != s.fileB;
-                if (p.type != BuiltInType::dualIR && graph.modelSlots[i].installedRate != graph.hostRate.load())
+                if (model && graph.modelSlots[i].installedRate != graph.hostRate.load())
                     p.replace = true;
-                if (hostRecall && p.replace && p.type!=BuiltInType::dualIR)
+                if (hostRecall && p.replace && model)
                 {
                     // A DAW can start rendering as soon as recall returns.
                     try
                     {
                         p.model=loadCapture(std::filesystem::path(a.toWideCharPointer()),
-                                            p.type==BuiltInType::nam,graph.hostRate.load(),512);
+                                            nam,graph.hostRate.load(),512);
                     }
                     catch (const std::exception& e)
                     {
@@ -573,9 +595,15 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                 }
                 if (p.replace && p.type == BuiltInType::dualIR)
                 {
-                    p.cabinet = std::make_unique<IRLoaderNode>(graph.cabinets[i]);
-                    if (auto r = p.cabinet->load(p.a, p.b); r.failed())
-                        return r;
+                    auto node=std::make_unique<IRLoaderNode>(graph.cabinets[i]);
+                    if (auto r=node->load(p.a,p.b); r.failed()) return r;
+                    p.cabinet=std::move(node);
+                }
+                if (p.replace && p.type==BuiltInType::irReverb)
+                {
+                    auto node=std::make_unique<IRReverbNode>(graph.reverbs[i]);
+                    if (auto r=node->load(p.a); r.failed()) return r;
+                    p.cabinet=std::move(node);
                 }
             }
         }
@@ -638,7 +666,7 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
         if (p.model)
         {
             const auto rate=p.model->sampleRate;
-            auto node=std::make_unique<ModelNode>(graph.models[i],graph.gates[i],graph.inputTap,p.model->latency);
+            auto node=std::make_unique<ModelNode>(graph.models[i],graph.gates[i],graph.inputTap,p.model->latency,p.type==BuiltInType::namPedal);
             auto* raw=node.get();
             node->publish(std::move(p.model));
             if (!graph.replaceSlot(i,std::move(node))) return juce::Result::fail("Cannot install model.");

@@ -17,6 +17,8 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
       chainView(graph), drawer(graph), library(graph), jam(graph), tuner(p.tuner)
 {
     setLookAndFeel(&style);
+    addAndMakeVisible(meters);
+    for (auto& peak:engine.peaks) peak.take();
     for (juce::Component* c : std::initializer_list<juce::Component*>{
              &chainScroll, &layoutMenu, &sectionMenu, &addSlot, &removeSlot, &capacity,
              &drawer, &library, &presets, &newRig, &load, &save, &undo, &redo, &ab, &browse, &status })
@@ -202,6 +204,20 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
         remember(RigSerializer::snapshot(graph));
         graph.setSlotBypassed(i, ! graph.getSlot(i)->bypassed);
         chainView.refresh();
+    };
+    drawer.loadAsset=[this](size_t i,BuiltInType type,juce::File file)
+    {
+        const bool pedal=type==BuiltInType::namPedal;
+        PresetBrowser::Item item{pedal?"NAM Pedal":"IR Reverb",pedal?"Drive":"Reverb",file,{},type};
+        if (file.existsAsFile()) return insertItem(item,i);
+        picker=std::make_unique<juce::FileChooser>(item.name,graph.getSlot(i)->fileA.existsAsFile()?graph.getSlot(i)->fileA.getParentDirectory():library.folder,
+                                                  pedal?"*.nam":"*.wav");
+        picker->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [this,item,i](const juce::FileChooser& chooser) mutable
+            {
+                item.file=chooser.getResult();
+                if (item.file.existsAsFile()) insertItem(item,i);
+            });
     };
     drawer.toggleBypass = [this] { chainView.bypass(chainView.selected); };
     drawer.beforeEdit = [this] { remember(RigSerializer::snapshot(graph)); };
@@ -676,6 +692,8 @@ void RigXAudioProcessorEditor::insert(int row, std::size_t i)
     }
     if (! graph.getSlot(i))
         return message("Select an effect slot or drag the block onto one.");
+    if (item.type==BuiltInType::namPedal || item.type==BuiltInType::irReverb)
+        return drawer.loadAsset(i,item.type,{});
     if (item.file == juce::File() && item.plugin.pluginFormatName.isEmpty() && item.type == BuiltInType::empty)
     {
         const auto pattern = item.tag == "IR" ? "*.wav" : item.tag == "NAM" ? "*.nam" : "*.aidax;*.json";
@@ -724,12 +742,11 @@ void RigXAudioProcessorEditor::timerCallback()
         checkTicks=0;
         save.setButtonText(fingerprint()==baseline ? "Save" : "Save *");
     }
-    input = engine.inputClip.exchange(false) ? 18 : std::max(0, input - 1);
-    output = engine.outputClip.exchange(false) ? 18 : std::max(0, output - 1);
+    late = engine.lateBlock.exchange(false) ? 48 : std::max(0,late-1);
     masterLimit.setEnabled(!busy);
     masterLimit.setToggleState(graph.masterEnabled(),juce::dontSendNotification);
     masterLimit.setButtonText(graph.masterEnabled()?"Limit   GR "+juce::String(graph.masterReduction(),1)+" dB":juce::String("Master limit off"));
-    repaint(meters);
+    meters.update(engine,late!=0);
     chainView.refresh();
     if (busy)
     {
@@ -792,29 +809,6 @@ void RigXAudioProcessorEditor::paint(juce::Graphics& g)
     g.setColour(busy ? gold : live);
     g.fillEllipse(juce::Rectangle<float>(6, 6).withCentre({ float(ui::margin) + 3, float(foot.getCentreY()) + 0.5f }));
 
-    auto m = meters;
-    const float cpu = juce::jlimit(0.f, 1.f, engine.cpu.load());
-    g.setColour(muted);
-    g.setFont(ui::caps(9.5f));
-    if (m.getWidth() >= 210)
-        g.drawText("CPU", m.removeFromLeft(30), juce::Justification::centredLeft, false);
-    const auto bar = m.removeFromLeft(48).withSizeKeepingCentre(48, 4).toFloat();
-    g.setColour(rule);
-    g.fillRoundedRectangle(bar, 2);
-    g.setColour(cpu > 0.9f ? alert : cpu > 0.7f ? gold : live);
-    g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * cpu), 2);
-    g.setColour(text);
-    g.setFont(ui::font(12.5f, true));
-    g.drawText(juce::String(juce::roundToInt(cpu * 100)) + "%", m.removeFromLeft(38), juce::Justification::centredRight, false);
-    m.removeFromLeft(18);
-    g.setFont(ui::caps(9.5f));
-    for (int i = 0; i < 2; ++i)
-    {
-        const auto cell = m.removeFromLeft(i ? 42 : 36);
-        ui::led(g, { float(cell.getX()) + 5, float(cell.getCentreY()) + 0.5f }, alert, (i ? output : input) ? 1.f : 0.f);
-        g.setColour(muted);
-        g.drawText(i ? "OUT" : "IN", cell.withTrimmedLeft(15), juce::Justification::centredLeft, false);
-    }
 }
 
 void RigXAudioProcessorEditor::resized()
@@ -833,14 +827,14 @@ void RigXAudioProcessorEditor::resized()
     rigTab.setBounds(bar.removeFromLeft(40));
     jamTab.setBounds(bar.removeFromLeft(40));
     place(bar,{&tunerTab},60);
-    presets.setBounds(bar.removeFromLeft(juce::jlimit(78, 280, getWidth() - 960)));
+    presets.setBounds(bar.removeFromLeft(juce::jlimit(78, 280, getWidth() - 1100)));
     bar.removeFromLeft(8);
     place(bar, { &newRig, &load, &save }, 54);
     place(bar, { &undo, &redo }, 54);
     place(bar, { &ab }, 72);
     browse.setBounds(bar.removeFromRight(84));
     bar.removeFromRight(ui::margin);
-    meters = bar.removeFromRight(212);
+    meters.setBounds(bar.removeFromRight(580).withY(1).withHeight(ui::toolbar-2));
 
     auto footer=r.removeFromBottom(statusHeight).withTrimmedLeft(ui::margin + 10).withTrimmedRight(ui::margin);
     masterLimit.setBounds(footer.removeFromRight(154).reduced(0,2));

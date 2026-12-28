@@ -10,13 +10,14 @@ struct ModelSettings
     juce::String profileId; // Message thread only. Numeric calibration is authoritative.
     std::atomic<float> inputDb { 0 }, outputDb { 0 }, interfaceDbu { 12 }, captureDbu { 12 };
     std::atomic<bool> gateEnabled { false };
+    std::atomic<float> pedalMix{1},drive{0},level{0},bass{0},treble{0};
     std::atomic<float> lowDb { 0 }, highDb { 0 };
 };
 
 class ModelNode final : public SlotProcess
 {
 public:
-    ModelNode(ModelSettings&, const GateSettings&, const juce::AudioBuffer<float>&, int latencySamples);
+    ModelNode(ModelSettings&, const GateSettings&, const juce::AudioBuffer<float>&, int latencySamples, bool pedalMode=false);
     int latencySamples() const noexcept override { return delay.getNumSamples(); }
     ~ModelNode() override;
     void prepare(double, int) override;
@@ -28,6 +29,8 @@ private:
     void render(Capture&, float*, int) noexcept;
     ModelSettings& controls;
     GateNode gate;
+    const bool pedal;
+    juce::SmoothedValue<float> blend;
     std::atomic<Capture*> pending {}, retired {};
     Capture* active = nullptr;
     Capture* incoming = nullptr;

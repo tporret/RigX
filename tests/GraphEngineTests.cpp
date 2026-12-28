@@ -89,6 +89,42 @@ int faceplateTest()
     return save(sheet,"Collection") && save(editor.createComponentSnapshot(editor.getLocalBounds()),"Editor") ? 0:7;
 }
 
+int meterTest()
+{
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,64);
+    auto& graph=processor.getGraphEngine();
+    if (graph.setTemplate(rigx::RoutingPlan::serial).failed()) return 1;
+    RigXAudioProcessorEditor editor(processor);
+    auto* meters=findWidget<StereoMeters>(editor);
+    if (!meters) return 2;
+    juce::MidiBuffer midi;
+    juce::AudioBuffer<float> audio(2,64);
+    auto render=[&](float l,float r)
+    {
+        audio.clear();
+        audio.setSample(0,4,l);
+        audio.setSample(1,9,r);
+        processor.processBlock(audio,midi);
+    };
+    graph.inputMode=1;
+    render(-.5f,.25f);
+    render(.125f,-1.125f);
+    if (processor.peaks[0].take()!=.5f || processor.peaks[1].take()!=1.125f ||
+        processor.peaks[2].take()!=.5f || processor.peaks[3].take()!=.5f) return 3;
+    for (auto& peak:processor.peaks) if (peak.take()!=0.f) return 4;
+    graph.inputMode=0;
+    render(.75f,-.125f);
+    if (audio.getSample(0,4)!=.75f || audio.getSample(1,9)!=-.125f) return 5;
+    meters->update(processor,false);
+    for (int width:{1000,1280,1800})
+    {
+        editor.setSize(width,720);
+        if (meters->getWidth()<170 || !checkEditorImage(editor)) return 6;
+    }
+    return 0;
+}
+
 int newRigTest()
 {
     RigXAudioProcessor processor;
@@ -1327,6 +1363,200 @@ int templatesTest()
     return 0;
 }
 
+// Optional local benchmark. Never instantiate third-party plugins in normal CTest runs.
+int profileReverb()
+{
+    using namespace rigx;
+    Render r;
+    auto& g=r.graph;
+    g.setTemplate(RoutingPlan::serial);
+    g.prepareToPlay(48000,128);
+    auto dir=juce::File(RIGX_ASSETS).getChildFile("starter_pack/Factory/NAM");
+    auto ir=dir.getChildFile("Strymon Bigsky/01_BigSky_Cloud_AmbientWash_7.5s.wav");
+    auto catalog=juce::XmlDocument::parse(juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                                          .getChildFile("RigX/Plugins-v1.xml"));
+    if (!catalog || !ir.existsAsFile()) return 1;
+    juce::KnownPluginList plugins;
+    for (auto* child:catalog->getChildIterator())
+    {
+        juce::PluginDescription desc;
+        if (desc.loadFromXml(*child)) plugins.addType(desc);
+    }
+    auto measure=[&](const char* name)
+    {
+        juce::AudioBuffer<float> block(2,128);
+        std::vector<double> times;
+        times.reserve(6000);
+        int late=0,clip=0;
+        float peak=0,delta=0;
+        double phase=0;
+        for (int k=-500;k<6000;++k)
+        {
+            for (int i=0;i<128;++i)
+            {
+                phase+=.04;
+                float x=float(.1*(sin(phase)+sin(phase*1.51)+sin(phase*2.13)));
+                for(int c=0;c<2;++c) block.setSample(c,i,x);
+            }
+            auto start=juce::Time::getHighResolutionTicks();
+            g.processBlock(block,r.midi);
+            double ms=1000*juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks()-start);
+            if(k<0) continue;
+            times.push_back(ms);
+            late+=ms>128./48;
+            float level=block.getMagnitude(0,128);
+            peak=std::max(peak,level);
+            delta=std::max(delta,std::abs(block.getSample(0,127)-float(.1*(sin(phase)+sin(phase*1.51)+sin(phase*2.13)))));
+            clip+=level>=1;
+        }
+        std::sort(times.begin(),times.end());
+        std::cout<<name<<" median "<<times[3000]<<" p99 "<<times[5940]<<" max "<<times.back()
+                 <<" ms late "<<late<<" clip "<<clip<<" peak "<<peak<<" delta "<<delta<<std::endl;
+    };
+    if (!loaded(g.selectBuiltIn(2,BuiltInType::irReverb,ir))) return 2;
+    measure("Cloud");
+    for (auto d:plugins.getTypes())
+        if (d.name=="TONEX" && d.pluginFormatName=="VST3")
+        {
+            if (!loaded(g.insertPlugin(1,d))) return 3;
+            measure("TONEX + Cloud");
+            g.clearSlot(2);
+            measure("TONEX");
+            return 0;
+        }
+    return 4;
+}
+
+// Check both tails against a known stereo response, including samples on
+// either side of the FFT boundary, after a reset and with uneven buffers.
+bool staggeredReverbTest()
+{
+    using namespace rigx;
+    juce::TemporaryFile wav(".wav");
+    juce::WavAudioFormat format;
+    auto stream=wav.getFile().createOutputStream();
+    if (!stream) return false;
+    std::unique_ptr<juce::AudioFormatWriter> writer(format.createWriterFor(stream.get(),48000,2,24,{},0));
+    if (!writer) return false;
+    stream.release();
+    constexpr int n=4096;
+    juce::AudioBuffer<float> ir(2,n);
+    ir.clear();
+    for (int j:{0,511,512,1537})
+    {
+        ir.setSample(0,j,.5f);
+        ir.setSample(1,j+37,-.5f);
+    }
+    if (!writer->writeFromAudioSampleBuffer(ir,0,n)) return false;
+    writer.reset();
+    ReverbIRSettings controls;
+    controls.mix=1;
+    controls.lowCut=controls.highCut=0;
+    controls.decay=.4f;
+    IRReverbNode verb(controls);
+    if (verb.load(wav.getFile()).failed()) return false;
+    verb.prepare(48000,128);
+    for (int size:{128,97})
+    {
+        verb.resetTail();
+        juce::AudioBuffer<float> block(2,size);
+        for (int offset=0;offset<n;offset+=size)
+        {
+            block.clear();
+            if (!offset) for (int c=0;c<2;++c) block.setSample(c,0,1);
+            verb.process(block);
+            for (int i=0;i<size && i+offset<n;++i)
+                for (int c=0;c<2;++c)
+                {
+                    float expected=ir.getSample(c,i+offset)*(.4f+.6f*std::exp(-12.f*(offset+i)/n));
+                    if (!(std::abs(block.getSample(c,i)-expected)<1.e-5f)) return false;
+                }
+        }
+    }
+    return true;
+}
+
+int pedalLoaderTest()
+{
+    using namespace rigx;
+    if (!staggeredReverbTest()) return 18;
+    juce::TemporaryFile wav(".wav"),model(".nam");
+    if (!writeImpulse(wav.getFile(),.5f) || !model.getFile().replaceWithText(linearNam)) return 1;
+    ReverbIRSettings settings;
+    settings.delay=1;
+    settings.lowCut=settings.highCut=0;
+    settings.mix=.5f;
+    IRReverbNode verb(settings);
+    if (verb.load(wav.getFile()).failed()) return 2;
+    verb.prepare(48000,64);
+    juce::AudioBuffer<float> block(2,64);
+    block.clear();
+    block.setSample(0,0,1);
+    verb.process(block);
+    if (std::abs(block.getSample(0,0)-.5f)>.001f || std::abs(block.getSample(0,48)-.5f)>.001f
+        || block.getMagnitude(1,0,64)>.001f) return 3;
+
+    Render r;
+    auto& g=r.graph;
+    g.prepareToPlay(48000,64);
+    if (!loaded(selectModel(r,BuiltInType::namPedal,model.getFile()))) return 4;
+    for (int i=0;i<40;++i) r.constant(.5f,.5f);
+    if (std::abs(r.audio.getSample(0,63)-.1253f)>.002f) return 5;
+    g.models[0].pedalMix=0;
+    for (int i=0;i<16;++i) r.constant(.25f,.25f);
+    if (std::abs(r.audio.getSample(0,63)-.25f)>.001f) return 6;
+    if (g.selectBuiltIn(9,BuiltInType::irReverb,wav.getFile()).failed()) return 7;
+    g.reverbs[9].delay=71;
+    auto state=RigSerializer::snapshot(g);
+    g.clearSlot(0);
+    g.clearSlot(9);
+    g.reverbs[9].delay=0;
+    g.models[0].pedalMix=1;
+    if (!loaded(RigSerializer::restore(state,g,true)) || g.getSlot(9)->type!=BuiltInType::irReverb
+        || g.getSlot(0)->type!=BuiltInType::namPedal || g.reverbs[9].delay!=71
+        || g.models[0].pedalMix!=0 || g.tailSeconds()<.25) return 8;
+
+    // Optional local captures are never packaged as fixtures.
+    auto dir=juce::File(RIGX_ASSETS).getChildFile("starter_pack/Factory/NAM/Strymon Bigsky");
+    auto files=dir.findChildFiles(juce::File::findFiles,false,"*.wav");
+    for (auto file:files)
+    {
+        if (!loaded(g.selectBuiltIn(9,BuiltInType::irReverb,file))) return 9;
+        r.constant(.1f,.1f);
+        float peak=0;
+        for (int i=0;i<1500;++i)
+        {
+            r.constant(0,0);
+            auto x=r.audio.getMagnitude(0,64);
+            if (!std::isfinite(x)) return 10;
+            peak=std::max(peak,x);
+        }
+        if (peak<1.e-7f) return 11;
+    }
+    if (files.size()>1)
+    {
+        files.sort();
+        RigXAudioProcessor processor;
+        processor.prepareToPlay(48000,128);
+        auto& graph=processor.getGraphEngine();
+        if (!loaded(graph.selectBuiltIn(0,BuiltInType::irReverb,files[0]))) return 12;
+        RigXAudioProcessorEditor editor(processor);
+        auto* panel=findWidget<BlockFaceplateView>(editor);
+        if (!panel) return 13;
+        panel->showSlot(0,"IR Reverb");
+        auto* forward=findWidget<juce::TextButton>(*panel,">");
+        if (!forward || !forward->isVisible() || !forward->onClick) return 14;
+        forward->onClick();
+        if (graph.getSlot(0)->fileA!=files[1] || !checkEditorImage(*panel)) return 15;
+        auto* undo=findWidget<juce::TextButton>(editor,"Undo");
+        if (!undo || !undo->onClick) return 16;
+        undo->onClick();
+        if (graph.getSlot(0)->fileA!=files[0]) return 17;
+    }
+    std::cout<<"Rendered "<<files.size()<<" local reverb impulses\n";
+    return 0;
+}
+
 int cabinetTest()
 {
     juce::TemporaryFile a(".wav"), b(".wav");
@@ -2248,6 +2478,7 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--editor")
         return editorTest();
     if (argc == 2 && std::string_view(argv[1]) == "--templates") return templatesTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--meters") return meterTest();
     if (argc == 2 && std::string_view(argv[1]) == "--new-rig") return newRigTest();
     if (argc == 2 && std::string_view(argv[1]) == "--manifest")
         return manifestTest();
@@ -2279,6 +2510,9 @@ int main(int argc, char** argv)
         return analogStateTest();
     if (argc == 2 && std::string_view(argv[1]) == "--gate")
         return gateTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--profile-reverb") return profileReverb();
+    if (argc == 2 && std::string_view(argv[1]) == "--pedal-loaders")
+        return pedalLoaderTest();
     if (argc == 2 && std::string_view(argv[1]) == "--dual-ir")
         return cabinetTest();
     if (argc == 2 && std::string_view(argv[1]) == "--crossover")

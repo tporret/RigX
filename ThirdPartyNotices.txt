@@ -1,5 +1,5 @@
-RigX v0.2.0 - third-party notices
-RigX source and build instructions: https://github.com/tporret/RigX/tree/v0.2.0
+RigX v0.3.0 - third-party notices
+RigX source and build instructions: https://github.com/tporret/RigX
 RigX is distributed under AGPL-3.0. See LICENSE. No warranty.
 
 JUCE 8.0.6 (AGPL-3.0), Raw Material Software Limited and JUCE contributors

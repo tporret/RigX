@@ -97,6 +97,7 @@ public:
     Bank<NativeSettings> effects;
     juce::AudioProcessorParameter* spatialHost[slotCount][spatialCount] {};
     Bank<CabinetSettings> cabinets;
+    Bank<ReverbIRSettings> reverbs;
     Bank<ModelSettings> models;
     juce::Result swapSlots(std::size_t, std::size_t);
     // Message thread: selection queues work; poll until the result is available.

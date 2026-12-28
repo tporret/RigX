@@ -43,6 +43,8 @@ inline constexpr Finish finishes[] {
     {rigx::BuiltInType::looper, "Relay", "Pre-amp looper", 0xff009f86,0xff16415c, Print::reels},
     {rigx::BuiltInType::nam, "Foundry", "NAM capture", 0xffc47b40,0xff572831, Print::valves},
     {rigx::BuiltInType::aidax, "Kiln", "AIDA-X capture", 0xffc64553,0xff4d2256, Print::valves},
+    {rigx::BuiltInType::namPedal, "NAM Pedal", "Pedal capture", 0xffe98435,0xff732633, Print::valves},
+    {rigx::BuiltInType::irReverb, "IR Reverb", "Convolution reverb", 0xff278dcc,0xff272058, Print::wave},
     {rigx::BuiltInType::dualIR, "Baffle", "Dual IR cabinet", 0xff98714a,0xff383140, Print::reels},
     {rigx::BuiltInType::splitter, "Fork", "Signal splitter", 0xff2973aa,0xff193353, Print::prism},
     {rigx::BuiltInType::mixer, "Alloy", "Path mixer", 0xff986536,0xff472a31, Print::wave}

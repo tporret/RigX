@@ -71,6 +71,8 @@ void RigXAudioProcessor::audioProcessorChanged(juce::AudioProcessor*,
 
 void RigXAudioProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
 {
+    lateBlock=false;
+    for (auto& peak:peaks) peak.take();
     tuner.prepare(sampleRate);
     graph.prepareToPlay(sampleRate, maximumBlockSize);
     prepared=true;
@@ -92,18 +94,18 @@ void RigXAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const auto n = buffer.getNumSamples();
     if (n == 0)
         return;
-    if (buffer.getMagnitude(0, n) >= 1.0f)
-        inputClip.store(true);
+    for (int ch=0; ch<2; ++ch) peaks[size_t(ch+0)].push(buffer.getMagnitude(ch,0,n));
     const int mode = graph.inputMode.load();
     if (mode == 1 || mode == 2)
         buffer.copyFrom(2 - mode, 0, buffer, mode - 1, 0, n);
     tuner.capture(buffer.getReadPointer(0),buffer.getReadPointer(1),n);
     graph.processBlock(buffer, midi);
     tuner.monitor(buffer.getWritePointer(0),buffer.getWritePointer(1),n);
-    if (buffer.getMagnitude(0, n) >= 1.0f)
-        outputClip.store(true);
+    for (int ch=0; ch<2; ++ch) peaks[size_t(ch+2)].push(buffer.getMagnitude(ch,0,n));
     const auto duration = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start);
-    cpu.store(0.9f * cpu.load() + static_cast<float>(0.1 * duration * getSampleRate() / n));
+    const auto load=static_cast<float>(duration*getSampleRate()/n);
+    if (load>=1.f && !isNonRealtime()) lateBlock.store(true,std::memory_order_relaxed);
+    cpu.store(0.9f*cpu.load()+0.1f*load);
 }
 
 void RigXAudioProcessor::getStateInformation(juce::MemoryBlock& destination)

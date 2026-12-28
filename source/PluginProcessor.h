@@ -32,8 +32,21 @@ public:
 
     rigx::GraphEngine& getGraphEngine() noexcept { return graph; }
     rigx::Tuner tuner;
+    std::atomic<bool> lateBlock{false};
     std::atomic<float> cpu { 0 };
-    std::atomic<bool> inputClip {}, outputClip {};
+    // Raw input L/R and monitored output L/R. The editor drains each peak independently.
+    struct Peak
+    {
+        static_assert(std::atomic<float>::is_always_lock_free);
+        std::atomic<float> value{0};
+        void push(float level) noexcept
+        {
+            auto old=value.load(std::memory_order_relaxed);
+            while (old<level && !value.compare_exchange_weak(old,level,std::memory_order_relaxed)) {}
+        }
+        float take() noexcept { return value.exchange(0.f,std::memory_order_relaxed); }
+    };
+    std::array<Peak,4> peaks;
     juce::String recallNotice;
 
 private:

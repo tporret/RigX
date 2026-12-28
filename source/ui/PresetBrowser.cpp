@@ -115,6 +115,8 @@ void PresetBrowser::refresh()
         items.push_back({ effect.name, effect.category, {}, {}, effect.type });
     const auto& loop = rigx::looperInfo;
     items.push_back({loop.name, loop.category, {}, {}, loop.type});
+    items.push_back({"NAM Pedal","Drive",{},{},rigx::BuiltInType::namPedal});
+    items.push_back({"IR Reverb","Reverb",{},{},rigx::BuiltInType::irReverb});
     presets.clear();
     auto factory=rigx::rigAssets().getChildFile("starter_pack/Factory")
         .findChildFiles(juce::File::findFiles,false,"*.rigx");
