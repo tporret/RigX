@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.silence",
+  "match": [
+    "rigx.native.silence"
+  ],
+  "display_name": "Silence",
+  "category": "Dynamics",
+  "theme": "silence_graphite",
+  "controls": [
+    {
+      "param_id": "learn",
+      "param_index": 0,
+      "label": "Learn",
+      "type": "toggle",
+      "unit": ""
+    },
+    {
+      "param_id": "reduction",
+      "param_index": 1,
+      "label": "Reduction",
+      "type": "knob",
+      "unit": "dB"
+    },
+    {
+      "param_id": "sensitivity",
+      "param_index": 2,
+      "label": "Sensitivity",
+      "type": "knob",
+      "unit": "dB"
+    },
+    {
+      "param_id": "smoothing",
+      "param_index": 3,
+      "label": "Smoothing",
+      "type": "knob",
+      "unit": "%"
+    },
+    {
+      "param_id": "mix",
+      "param_index": 4,
+      "label": "Mix",
+      "type": "knob",
+      "unit": "%"
+    },
+    {
+      "param_id": "mode",
+      "param_index": 5,
+      "label": "Mode",
+      "type": "selector",
+      "unit": ""
+    }
+  ]
+}

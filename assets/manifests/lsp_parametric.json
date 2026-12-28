@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.lsp_para16",
+  "match": ["Parametric Equalizer x16 Stereo", "LSP Parametric Equalizer x16 Stereo", "http://lsp-plug.in/plugins/lv2/para_equalizer_x16_stereo"],
+  "display_name": "LSP Parametric EQ 16",
+  "category": "EQ",
+  "theme": "rack_matte",
+  "controls": [
+    {"param_id":"g_in","param_index":1,"label":"Input gain","type":"slider","unit":"dB"},
+    {"param_id":"g_out","param_index":2,"label":"Output gain","type":"slider","unit":"dB"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.dragonfly_hall",
+  "match": ["Dragonfly Hall Reverb", "https://github.com/michaelwillis/dragonfly-reverb"],
+  "display_name": "Dragonfly Hall",
+  "theme": "reverb_slate",
+  "category": "Reverb",
+  "controls": [
+    {"param_id":"dry_level","param_index":2,"label":"Dry Level","type":"slider","unit":"%"},
+    {"param_id":"late_level","param_index":4,"label":"Late Level","type":"slider","unit":"%"},
+    {"param_id":"delay","param_index":7,"label":"Predelay","type":"knob","unit":"ms"},
+    {"param_id":"decay","param_index":17,"label":"Decay","type":"knob","unit":"s"}
+  ]
+}

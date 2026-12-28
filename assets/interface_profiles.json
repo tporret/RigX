@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "condition": "Instrument / Hi-Z input at minimum gain, no pad or boost",
+  "profiles": [
+    {
+      "id": "scarlett-solo-4",
+      "name": "Focusrite Scarlett Solo (4th Gen)",
+      "dbu": 12,
+      "source": "https://userguides.focusrite.com/hc/en-gb/articles/17505454908562-Scarlett-Solo-4th-Gen-Specifications"
+    },
+    {
+      "id": "scarlett-2i2-3",
+      "name": "Focusrite Scarlett 2i2 (3rd Gen)",
+      "dbu": 12.5,
+      "source": "https://userguides.focusrite.com/hc/en-gb/articles/23031328747026-2i2-3rd-Gen-specifications"
+    },
+    {
+      "id": "scarlett-2i2-4",
+      "name": "Focusrite Scarlett 2i2 (4th Gen)",
+      "dbu": 12,
+      "source": "https://userguides.focusrite.com/hc/en-gb/articles/19640392541202-Scarlett-2i2-4th-Gen-Specifications"
+    },
+    {
+      "id": "motu-m2",
+      "name": "MOTU M2 (front instrument)",
+      "dbu": 16,
+      "source": "https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf#page=28"
+    },
+    {
+      "id": "motu-m4",
+      "name": "MOTU M4 (front instrument)",
+      "dbu": 16,
+      "source": "https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf#page=28"
+    },
+    {
+      "id": "audient-id4-2",
+      "name": "Audient iD4 MKII (DI)",
+      "dbu": 12,
+      "source": "https://support.audient.com/hc/en-us/articles/360055048851-iD4-MKII-Technical-Specifications"
+    },
+    {
+      "id": "audient-id14-2",
+      "name": "Audient iD14 MKII (DI)",
+      "dbu": 12,
+      "source": "https://support.audient.com/hc/en-us/articles/360054621132-iD14-MKII-Technical-Specifications"
+    },
+    {
+      "id": "axe-io",
+      "name": "IK AXE I/O (instrument 1/2)",
+      "dbu": 14,
+      "source": "https://ikmultimedia.com/products/axeio/?pkey=axe-io"
+    },
+    {
+      "id": "axe-io-one",
+      "name": "IK AXE I/O ONE",
+      "dbu": 10.5,
+      "source": "https://ikmultimedia.com/products/axeioone?p=specs"
+    }
+  ]
+}

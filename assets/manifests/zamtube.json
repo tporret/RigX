@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.zamtube",
+  "match": ["ZamTube", "urn:zamaudio:ZamTube"],
+  "display_name": "ZamTube",
+  "category": "Drive",
+  "theme": "pedal_green",
+  "controls": [
+    {"param_id":"tubedrive","param_index":0,"label":"Tube Drive","type":"knob"},
+    {"param_id":"tonestack","param_index":4,"label":"Tone Stack Model","type":"selector"},
+    {"param_id":"insane","param_index":6,"label":"Insane Boost","type":"toggle","format":"onOff"}
+  ]
+}

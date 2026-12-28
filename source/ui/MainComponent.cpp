@@ -1,0 +1,662 @@
+#include "MainComponent.h"
+
+using rigx::RigSerializer;
+using rigx::BuiltInType;
+using rigx::RoutingPlan;
+using namespace palette;
+
+namespace
+{
+constexpr int statusHeight = 24, libraryWidth = 256;
+}
+
+RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
+    : AudioProcessorEditor(p), engine(p), graph(p.getGraphEngine()),
+      chainView(graph), drawer(graph), library(graph), jam(graph), tuner(p.tuner)
+{
+    setLookAndFeel(&style);
+    for (juce::Component* c : std::initializer_list<juce::Component*>{
+             &chainScroll, &layoutMenu, &sectionMenu, &addSlot, &removeSlot, &capacity,
+             &drawer, &library, &presets, &load, &save, &undo, &redo, &ab, &browse, &status })
+        addAndMakeVisible(c);
+    chainScroll.setViewedComponent(&chainView, false);
+    addChildComponent(jam);
+    addChildComponent(tuner);
+    addAndMakeVisible(tunerTab);
+    tunerTab.onClick=[this]{showJam(false,true);};
+    addAndMakeVisible(rigTab);
+    addAndMakeVisible(jamTab);
+    addAndMakeVisible(masterLimit);
+    masterLimit.setName("Master Ceiling");
+    ab.getProperties().set("midiTarget","snap");
+    masterLimit.getProperties().set("midiTarget","master");
+    tunerTab.getProperties().set("midiTarget","tuner");
+    inputMute.getProperties().set("midiTarget","mute");
+    for(auto* b:{&learn,&inputMute,&omni,&globalMap}) {
+        addAndMakeVisible(b);
+        b->setName(b->getButtonText());
+        b->setColour(juce::TextButton::buttonOnColourId,gold);
+    }
+    learn.setTooltip("Standalone: Options > Audio/MIDI Settings > MIDI Inputs. Select a control, then move your pedal.");
+    omni.setClickingTogglesState(true);
+    omni.setTooltip("Learn the next control on all MIDI channels");
+    globalMap.setClickingTogglesState(true);
+    globalMap.setTooltip("Keep this pedalboard map when opening rig files in this editor");
+    learn.onClick=[this] { arm(learn.getToggleState()?"":"*"); };
+    inputMute.onClick=[this] { graph.midiLearn.muted=!graph.midiLearn.muted.load(); };
+    graph.midiLearn.onSnap=[this] { if(!busy) ab.onClick(); };
+    graph.midiLearn.onTuner=[this](int v){showJam(false,v==1?!tuner.isVisible():v==3);};
+    addAndMakeVisible(midiLayer);
+    midiLayer.setAlwaysOnTop(true);
+    masterLimit.setTooltip("Limit guitar and Jam output at -1 dBTP. Adds 128 samples of latency.");
+    masterLimit.onClick=[this] {
+        remember(RigSerializer::snapshot(graph));
+        graph.setMasterEnabled(!graph.masterEnabled());
+        message(graph.masterEnabled()?"Master Ceiling on   /   -1 dBTP   /   128 samples":"Master Ceiling off");
+    };
+    rigTab.setConnectedEdges(juce::Button::ConnectedOnRight);
+    jamTab.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    tunerTab.setConnectedEdges(juce::Button::ConnectedOnLeft);
+    rigTab.setToggleState(true,juce::dontSendNotification);
+    rigTab.onClick=[this] { showJam(false); };
+    jamTab.onClick=[this] { showJam(true); };
+    jam.beforeEdit=[this] { remember(RigSerializer::snapshot(graph)); };
+    jam.insert=[this]
+    {
+        size_t freeSlot=graph.slotCount;
+        size_t index=0;
+        for (auto& slot:graph.getSlots())
+        {
+            if (slot.type==BuiltInType::looper)
+            {
+                jam.beforeEdit();
+                graph.setSlotBypassed(index,false);
+                jam.refresh();
+                return;
+            }
+            if (slot.path==rigx::SignalPath::pre && !slot.occupied && freeSlot==graph.slotCount)
+                freeSlot=index;
+            ++index;
+        }
+        if (freeSlot==graph.slotCount)
+            return message("No empty PRE slot. Add a PRE slot on the Rig tab first.");
+        auto before=RigSerializer::snapshot(graph);
+        auto result=graph.selectBuiltIn(freeSlot,BuiltInType::looper);
+        if (result.wasOk())
+        {
+            remember(before);
+            chainView.selected=freeSlot;
+            graph.setSlotBypassed(freeSlot,false);
+            message("Pre-Amp Looper added to PRE.");
+        }
+        finish(result);
+    };
+    chainScroll.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::never);
+    layoutMenu.setName("Routing template");
+    sectionMenu.setName("Section");
+    layoutMenu.setTitle("Routing template");
+    sectionMenu.setTitle("Section");
+    presets.setTitle("Rig");
+    for (int id = RoutingPlan::serial; id <= RoutingPlan::nested; ++id)
+        layoutMenu.addItem(RoutingPlan::name(id), id);
+    layoutMenu.onChange = [this] { changeRouting(0); };
+    sectionMenu.onChange = [this]
+    {
+        const auto index = sectionMenu.getSelectedItemIndex();
+        if (index >= 0)
+            select(graph.routing().sections.at(std::size_t(index)).start);
+    };
+    addSlot.onClick = [this] { changeRouting(1); };
+    removeSlot.onClick = [this] { changeRouting(-1); };
+    for (auto* button : { &load, &undo, &removeSlot })
+        button->setConnectedEdges(juce::Button::ConnectedOnRight);
+    for (auto* button : { &save, &redo, &addSlot })
+        button->setConnectedEdges(juce::Button::ConnectedOnLeft);
+    load.setTooltip("Load a rig file");
+    save.setTooltip("Save the current rig");
+    ab.setTooltip("Swap between snapshots A and B");
+    browse.setTooltip("Show or hide the library");
+    addSlot.setTooltip("Add a slot to the selected section");
+    removeSlot.setTooltip("Remove the last slot of the selected section");
+    capacity.setFont(ui::caps(9.5f));
+    capacity.setColour(juce::Label::textColourId, muted);
+    status.setFont(ui::font(12));
+    status.setColour(juce::Label::textColourId, muted);
+    message("Select a slot, then double-click a block. Choose Folder for captures or Scan FX for trusted plugins.");
+    presets.setTextWhenNothingSelected("Current rig");
+    library.status = drawer.error = [this](juce::String note) { message(note); };
+    library.changed = [this]
+    {
+        presets.clear(juce::dontSendNotification);
+        for (const auto& f : library.presets)
+            presets.addItem(f.getFileNameWithoutExtension(), presets.getNumItems() + 1);
+    };
+    library.refresh();
+    if (graph.pluginHost().notice.isNotEmpty()) message(graph.pluginHost().notice);
+    if (engine.recallNotice.isNotEmpty()) message(engine.recallNotice);
+    library.scanned=[this]
+    {
+        for (const auto& slot:graph.getSlots())
+            if (slot.unavailable.isObject())
+            {
+                const auto state=RigSerializer::snapshot(graph);
+                drawer.detach();
+                finish(RigSerializer::restore(state,graph));
+                break;
+            }
+    };
+    presets.onChange = [this]
+    {
+        if (presets.getSelectedId() > 0)
+            loadPreset(library.presets[presets.getSelectedItemIndex()]);
+    };
+    load.onClick = [this] { chooseFile(false); };
+    save.onClick = [this] { chooseFile(true); };
+    undo.onClick = [this] { travel(false); };
+    redo.onClick = [this] { travel(true); };
+    ab.setName("A/B");
+    ab.onClick = [this]
+    {
+        drawer.detach();
+        auto result = graph.midiLearn.swapSnapshot();
+        if (result.wasOk())
+        {
+            
+            engine.updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));
+            
+            ab.setButtonText(graph.midiLearn.sideB ? "Snap B" : "Snap A");
+            future.clear();
+        }
+        finish(result);
+    };
+    browse.setClickingTogglesState(true);
+    browse.setToggleState(true, juce::dontSendNotification);
+    browse.onClick = [this]
+    {
+        const bool show = browse.getToggleState(), smooth = isShowing() && ui::motion();
+        auto& animator = juce::Desktop::getInstance().getAnimator();
+        if (smooth && ! show)
+            animator.fadeOut(&library, 140);
+        library.setVisible(show);
+        resized();
+        repaint();
+        if (smooth && show)
+        {
+            library.setAlpha(0);
+            animator.animateComponent(&library, library.getBounds(), 1, 140, false, 1, 1);
+        }
+    };
+    chainView.select = [this](auto i) { select(i); };
+    chainView.bypass = [this](auto i)
+    {
+        remember(RigSerializer::snapshot(graph));
+        graph.setSlotBypassed(i, ! graph.getSlot(i)->bypassed);
+        chainView.refresh();
+    };
+    drawer.toggleBypass = [this] { chainView.bypass(chainView.selected); };
+    drawer.beforeEdit = [this] { remember(RigSerializer::snapshot(graph)); };
+    drawer.clearSlot = [this]
+    {
+        auto before = RigSerializer::snapshot(graph);
+        drawer.detach();
+        auto result = graph.selectBuiltIn(chainView.selected, BuiltInType::empty);
+        if (result.wasOk())
+        {
+            graph.setSlotBypassed(chainView.selected, false);
+            remember(before);
+        }
+        finish(result);
+    };
+    library.activate = [this](int row) { insert(row, chainView.selected); };
+    chainView.drop = [this](int from, std::size_t to)
+    {
+        if (from < 0)
+            return insert(-(from + 1), to);
+        if (std::size_t(from) != to)
+        {
+            auto before = RigSerializer::snapshot(graph);
+            drawer.detach();
+            auto result = graph.swapSlots(std::size_t(from), to);
+            if (result.wasOk())
+            {
+                remember(before);
+                chainView.selected = to;
+            }
+            finish(result);
+        }
+    };
+    setResizable(true, true);
+    setResizeLimits(1000, 600, 2400, 1400);
+    setSize(1280, 720);
+    finish(juce::Result::ok());
+    startTimerHz(24);
+}
+
+RigXAudioProcessorEditor::~RigXAudioProcessorEditor()
+{
+    stopTimer();
+    graph.midiLearn.listen(false);
+    graph.midiLearn.onSnap={};
+    graph.midiLearn.onTuner={};
+    engine.tuner.open(false);
+    drawer.detach();
+    setLookAndFeel(nullptr);
+}
+
+void RigXAudioProcessorEditor::visibilityChanged()
+{
+    // A DAW may hide the editor without destroying it. Never leave a hidden mute.
+    if(!isVisible() && tuner.isVisible()) showJam(false);
+}
+
+void RigXAudioProcessorEditor::showJam(bool show,bool tune)
+{
+    engine.tuner.open(tune);
+    tunerTab.setToggleState(tune,juce::dontSendNotification);
+    tuner.setVisible(tune);
+    rigTab.setToggleState(!show && !tune,juce::dontSendNotification);
+    jamTab.setToggleState(show,juce::dontSendNotification);
+    for (auto* c:std::initializer_list<juce::Component*>{&chainScroll,&drawer,&layoutMenu,&sectionMenu,
+             &addSlot,&removeSlot,&capacity,&browse})
+        c->setVisible(!show && !tune);
+    library.setVisible(!show && !tune && browse.getToggleState());
+    jam.setVisible(show);
+    if(tune) { tuner.tick(); message("Tuner  /  Dry input before effects. Mute silences the entire output while tuning."); }
+    else
+    if (show)
+    {
+        jam.refresh();
+        message("Jam  /  Drums mix directly into the master output.");
+    }
+    else
+    {
+        drawer.sync();
+        message(graph.jam.playing ? "Jam is playing. Return to Jam to stop." : "Rig");
+    }
+    resized();
+    repaint();
+}
+
+void RigXAudioProcessorEditor::message(juce::String note)
+{
+    status.setText(note.replaceCharacter('\n', ' '), juce::dontSendNotification);
+}
+
+void RigXAudioProcessorEditor::select(std::size_t i)
+{
+    const auto& plan = graph.routing();
+    if (i >= plan.count && (i < RoutingPlan::split || i >= RoutingPlan::input
+                            || ! plan.branches[(i - RoutingPlan::split) / 2]))
+        i = 0;
+    for (std::size_t j = 0; j < plan.sections.size(); ++j)
+    {
+        const auto& s = plan.sections[j];
+        if (i >= s.start && i < s.start + s.size)
+            sectionMenu.setSelectedId(int(j + 1), juce::dontSendNotification);
+    }
+    const int section = sectionMenu.getSelectedItemIndex();
+    addSlot.setEnabled(! busy && plan.count < RoutingPlan::limit);
+    removeSlot.setEnabled(! busy && section >= 0 && plan.sections.at(std::size_t(section)).size > 1);
+    chainView.highlight(i);
+    resized();
+    chainView.reveal(chainScroll, i);
+    drawer.showSlot(i, chainView.title(i));
+}
+
+void RigXAudioProcessorEditor::changeRouting(int delta)
+{
+    const auto section = std::size_t(sectionMenu.getSelectedItemIndex());
+    auto before = RigSerializer::snapshot(graph);
+    drawer.detach();
+    const auto result = delta ? graph.resizeSection(section, delta)
+                              : graph.setTemplate(layoutMenu.getSelectedId());
+    if (result.wasOk())
+    {
+        remember(before);
+        const auto& plan = graph.routing();
+        if (delta)
+        {
+            const auto& s = plan.sections.at(section);
+            chainView.selected = s.start + s.size - 1;
+        }
+        else
+            chainView.selected = 0;
+        message(RoutingPlan::name(plan.layout) + "  /  " + juce::String(int(plan.count)) + " effect slots");
+    }
+    finish(result);
+}
+
+void RigXAudioProcessorEditor::remember(juce::var before)
+{
+    engine.updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));
+    if (past.size() >= 64)
+        past.erase(past.begin());
+    past.push_back(std::move(before));
+    future.clear();
+    undo.setEnabled(true);
+    redo.setEnabled(false);
+}
+
+void RigXAudioProcessorEditor::endHostRecall(juce::Result result)
+{
+    if (result.wasOk())
+    {
+        past.clear();
+        future.clear();
+        arm("");
+        
+        ab.setButtonText(graph.midiLearn.sideB?"Snap B":"Snap A");
+        presets.setText("Host session",juce::dontSendNotification);
+        message("Session restored.");
+    }
+    finish(result);
+}
+
+void RigXAudioProcessorEditor::finish(juce::Result result)
+{
+    busy = false;
+    for (std::size_t i = 0; i < pending.size(); ++i)
+        busy |= pending[i] = graph.loading(i);
+    if (result.failed())
+        message(result.getErrorMessage());
+    else if (busy)
+        message("Preparing captures...");
+    else
+        for (auto& s:graph.getSlots())
+            if (s.unavailable.isObject())
+            {
+                auto id=s.unavailable["plugin"].toString();
+                message("Missing: "+(id.isEmpty() ? s.unavailable["a"].toString() : id)
+                        +". Settings retained. Restore the file and use Scan FX.");
+                break;
+            }
+    for (juce::Component* c : std::initializer_list<juce::Component*>{
+             &chainView, &layoutMenu, &sectionMenu, &drawer, &library, &presets, &load, &save, &ab })
+        c->setEnabled(! busy);
+    undo.setEnabled(! busy && ! past.empty());
+    redo.setEnabled(! busy && ! future.empty());
+    jam.setEnabled(!busy);
+    if (jam.isVisible()) jam.refresh();
+    const auto& plan = graph.routing();
+    layoutMenu.setSelectedId(plan.layout, juce::dontSendNotification);
+    sectionMenu.clear(juce::dontSendNotification);
+    for (const auto& s : plan.sections)
+        sectionMenu.addItem(s.name + "  (" + juce::String(int(s.size)) + ")", sectionMenu.getNumItems() + 1);
+    sectionMenu.setSelectedId(1, juce::dontSendNotification);
+    capacity.setText(juce::String(int(plan.count)) + " / 64 SLOTS", juce::dontSendNotification);
+    resized();
+    repaint();
+    select(chainView.selected);
+}
+
+void RigXAudioProcessorEditor::travel(bool forward)
+{
+    auto& source = forward ? future : past;
+    auto& dest = forward ? past : future;
+    if (source.empty())
+        return;
+    auto current = RigSerializer::snapshot(graph);
+    drawer.detach();
+    auto result = RigSerializer::restore(source.back(), graph);
+    if (result.wasOk())
+    {
+        dest.push_back(current);
+        source.pop_back();
+        engine.updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));
+    }
+    finish(result);
+}
+
+juce::Result RigXAudioProcessorEditor::loadPreset(const juce::File& file)
+{
+    auto before = RigSerializer::snapshot(graph);
+    drawer.detach();
+    auto data=juce::JSON::parse(file);
+    if(auto* o=data.getDynamicObject()) {
+        if(globalMap.getToggleState()) o->setProperty("midi",graph.midiLearn.snapshot());
+        if(!data.hasProperty("sideB")) o->setProperty("sideB",false);
+    }
+    auto result = RigSerializer::restore(data,graph);
+    ab.setButtonText(graph.midiLearn.sideB?"Snap B":"Snap A");
+    if (result.wasOk())
+    {
+        remember(before);
+        presets.setText(file.getFileNameWithoutExtension(), juce::dontSendNotification);
+        message("Loaded " + file.getFileName());
+    }
+    finish(result);
+    return result;
+}
+
+void RigXAudioProcessorEditor::chooseFile(bool writing)
+{
+    using F = juce::FileBrowserComponent;
+    auto start = library.folder;
+    if (writing && ! start.isDirectory())
+    {
+        if (auto r = start.createDirectory(); r.failed())
+            return message(r.getErrorMessage());
+    }
+    picker = std::make_unique<juce::FileChooser>(writing ? "Save rig" : "Load rig", start, "*.rigx");
+    picker->launchAsync(F::canSelectFiles | (writing ? F::saveMode | F::warnAboutOverwriting : F::openMode),
+        [this, writing](const auto& chooser)
+        {
+            auto file = chooser.getResult();
+            if (file == juce::File())
+                return;
+            if (! writing)
+            {
+                loadPreset(file);
+                return;
+            }
+            file = file.withFileExtension("rigx");
+            if (auto result = RigSerializer::save(file, graph); result.failed())
+                return message(result.getErrorMessage());
+            library.refresh();
+            presets.setText(file.getFileNameWithoutExtension(), juce::dontSendNotification);
+            message("Saved " + file.getFullPathName());
+        });
+}
+
+void RigXAudioProcessorEditor::insert(int row, std::size_t i)
+{
+    if (row < 0 || std::size_t(row) >= library.items.size())
+        return;
+    auto item = library.items[std::size_t(row)];
+    if (item.tag == "Rigs")
+    {
+        loadPreset(item.file);
+        return;
+    }
+    if (! graph.getSlot(i))
+        return message("Select an effect slot or drag the block onto one.");
+    if (item.file == juce::File() && item.plugin.pluginFormatName.isEmpty() && item.type == BuiltInType::empty)
+    {
+        const auto pattern = item.tag == "IR" ? "*.wav" : item.tag == "NAM" ? "*.nam" : "*.aidax;*.json";
+        picker = std::make_unique<juce::FileChooser>(item.name, library.folder, pattern);
+        picker->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [this, item, i](const juce::FileChooser& chooser) mutable
+            {
+                item.file = chooser.getResult();
+                if (item.file.existsAsFile())
+                    insertItem(item, i);
+            });
+        return;
+    }
+    insertItem(item, i);
+}
+
+void RigXAudioProcessorEditor::insertItem(const PresetBrowser::Item& item, std::size_t i)
+{
+    auto before = RigSerializer::snapshot(graph);
+    drawer.detach();
+    chainView.selected = i;
+    auto result = juce::Result::ok();
+    if (item.plugin.pluginFormatName.isNotEmpty())
+        result = graph.insertPlugin(i, item.plugin);
+    else if (item.tag == "IR")
+    {
+        const auto& slot = *graph.getSlot(i);
+        const auto first = slot.type == BuiltInType::dualIR ? slot.fileA : item.file;
+        result = graph.selectBuiltIn(i, BuiltInType::dualIR, first, item.file);
+        message("IR A: " + first.getFileName() + "    IR B: " + item.file.getFileName()
+                + "    Drop another IR to replace B.");
+    }
+    else
+        result = graph.selectBuiltIn(i, item.tag == "NAM" ? BuiltInType::nam
+                                        : item.tag == "AIDA-X" ? BuiltInType::aidax : item.type, item.file);
+    if (result.wasOk())
+        remember(before);
+    finish(result);
+}
+
+void RigXAudioProcessorEditor::timerCallback()
+{
+    midiTick();
+    input = engine.inputClip.exchange(false) ? 18 : std::max(0, input - 1);
+    output = engine.outputClip.exchange(false) ? 18 : std::max(0, output - 1);
+    masterLimit.setEnabled(!busy);
+    masterLimit.setToggleState(graph.masterEnabled(),juce::dontSendNotification);
+    masterLimit.setButtonText(graph.masterEnabled()?"Limit   GR "+juce::String(graph.masterReduction(),1)+" dB":juce::String("Master limit off"));
+    repaint(meters);
+    chainView.refresh();
+    if (busy)
+    {
+        auto result = juce::Result::ok();
+        for (std::size_t i = 0; i < pending.size(); ++i)
+            if (pending[i])
+            {
+                auto r = graph.modelLoadResult(i);
+                if (! r)
+                    return;
+                if (r->failed())
+                    result = *r;
+            }
+        if (result.wasOk())
+            message("Captures ready.");
+        finish(result);
+    }
+    if (tuner.isVisible()) tuner.tick();
+    else if (jam.isVisible()) jam.tick();
+    else drawer.sync();
+}
+
+void RigXAudioProcessorEditor::paint(juce::Graphics& g)
+{
+    g.fillAll(base);
+    auto r = getLocalBounds();
+    const auto top = r.removeFromTop(ui::toolbar), foot = r.removeFromBottom(statusHeight);
+    if (library.isVisible())
+        r.removeFromRight(libraryWidth);
+    const auto routing = r.removeFromTop(ui::strip);
+    g.setColour(panel);
+    g.fillRect(top);
+    g.fillRect(routing);
+    g.fillRect(foot);
+    g.setColour(rule);
+    g.fillRect(0, top.getBottom() - 1, getWidth(), 1);
+    g.fillRect(routing.getX(), routing.getBottom() - 1, routing.getWidth(), 1);
+    g.fillRect(0, foot.getY(), getWidth(), 1);
+
+    const auto mark = juce::Rectangle<float>(float(ui::margin), 13, 22, 22);
+    const auto arms = mark.reduced(6.5f);
+    juce::Path cross;
+    cross.startNewSubPath(arms.getTopLeft());
+    cross.lineTo(arms.getBottomRight());
+    cross.startNewSubPath(arms.getTopRight());
+    cross.lineTo(arms.getBottomLeft());
+    g.setColour(gold);
+    g.fillRoundedRectangle(mark, 5);
+    g.setColour(base);
+    g.strokePath(cross, juce::PathStrokeType(2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    juce::AttributedString brand;
+    brand.setJustification(juce::Justification::centredLeft);
+    brand.append("RIG", ui::font(17, true, 0.12f), text);
+    brand.append("X", ui::font(17, true, 0.12f), gold);
+    brand.draw(g, juce::Rectangle<float>(46, 0, 64, float(ui::toolbar)));
+
+    g.setColour(muted);
+    g.setFont(ui::caps(10));
+    g.drawText("SIGNAL CHAIN", routing.withTrimmedLeft(ui::margin), juce::Justification::centredLeft, false);
+    g.setColour(busy ? gold : live);
+    g.fillEllipse(juce::Rectangle<float>(6, 6).withCentre({ float(ui::margin) + 3, float(foot.getCentreY()) + 0.5f }));
+
+    auto m = meters;
+    const float cpu = juce::jlimit(0.f, 1.f, engine.cpu.load());
+    g.setColour(muted);
+    g.setFont(ui::caps(9.5f));
+    g.drawText("CPU", m.removeFromLeft(30), juce::Justification::centredLeft, false);
+    const auto bar = m.removeFromLeft(48).withSizeKeepingCentre(48, 4).toFloat();
+    g.setColour(rule);
+    g.fillRoundedRectangle(bar, 2);
+    g.setColour(cpu > 0.9f ? alert : cpu > 0.7f ? gold : live);
+    g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * cpu), 2);
+    g.setColour(text);
+    g.setFont(ui::font(12.5f, true));
+    g.drawText(juce::String(juce::roundToInt(cpu * 100)) + "%", m.removeFromLeft(38), juce::Justification::centredRight, false);
+    m.removeFromLeft(18);
+    g.setFont(ui::caps(9.5f));
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto cell = m.removeFromLeft(i ? 42 : 36);
+        ui::led(g, { float(cell.getX()) + 5, float(cell.getCentreY()) + 0.5f }, alert, (i ? output : input) ? 1.f : 0.f);
+        g.setColour(muted);
+        g.drawText(i ? "OUT" : "IN", cell.withTrimmedLeft(15), juce::Justification::centredLeft, false);
+    }
+}
+
+void RigXAudioProcessorEditor::resized()
+{
+    auto r = getLocalBounds();
+    auto bar = r.removeFromTop(ui::toolbar).reduced(ui::margin, 10);
+    const auto place = [](juce::Rectangle<int>& row, std::initializer_list<juce::Component*> group, int width)
+    {
+        // Joined buttons share a border.
+        int n = 0;
+        for (auto* c : group)
+            c->setBounds(row.removeFromLeft(width).withTrimmedLeft(n++ ? -1 : 0));
+        row.removeFromLeft(8);
+    };
+    bar.removeFromLeft(94);
+    rigTab.setBounds(bar.removeFromLeft(40));
+    jamTab.setBounds(bar.removeFromLeft(40));
+    place(bar,{&tunerTab},60);
+    presets.setBounds(bar.removeFromLeft(juce::jlimit(96, 280, getWidth() - 904)));
+    bar.removeFromLeft(8);
+    place(bar, { &load, &save }, 54);
+    place(bar, { &undo, &redo }, 54);
+    place(bar, { &ab }, 72);
+    browse.setBounds(bar.removeFromRight(84));
+    bar.removeFromRight(ui::margin);
+    meters = bar.removeFromRight(212);
+
+    auto footer=r.removeFromBottom(statusHeight).withTrimmedLeft(ui::margin + 10).withTrimmedRight(ui::margin);
+    masterLimit.setBounds(footer.removeFromRight(154).reduced(0,2));
+    midiLayer.setBounds(getLocalBounds());
+    inputMute.setBounds(footer.removeFromRight(96).reduced(2,2));
+    globalMap.setBounds(footer.removeFromRight(94).reduced(2,2));
+    omni.setBounds(footer.removeFromRight(60).reduced(2,2));
+    learn.setBounds(footer.removeFromRight(108).reduced(2,2));
+    status.setBounds(footer.withTrimmedRight(22));
+    tuner.setBounds(r);
+    jam.setBounds(r);
+    if (library.isVisible())
+        library.setBounds(r.removeFromRight(libraryWidth));
+    auto routing = r.removeFromTop(ui::strip).reduced(ui::margin, 7);
+    routing.removeFromLeft(104);
+    layoutMenu.setBounds(routing.removeFromLeft(168));
+    routing.removeFromLeft(8);
+    sectionMenu.setBounds(routing.removeFromLeft(148));
+    routing.removeFromLeft(8);
+    place(routing, { &removeSlot, &addSlot }, 62);
+    capacity.setBounds(routing.removeFromLeft(110));
+
+    // Room for every chain row plus a horizontal scrollbar before the inspector takes the rest.
+    const int chain = graph.routing().rows * 118 + 24 + chainScroll.getScrollBarThickness();
+    const auto* selected = graph.getSlot(chainView.selected);
+    const int minimum = selected && selected->type == BuiltInType::looper ? 282 :
+                        selected && selected->type == BuiltInType::nam ? 266 : 200;
+    drawer.setBounds(r.removeFromBottom(juce::jlimit(minimum, 320, r.getHeight() - chain)));
+    chainScroll.setBounds(r);
+    chainView.fit(chainScroll);
+}

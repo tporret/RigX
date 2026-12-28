@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.transpose",
+  "match": [
+    "rigx.native.transpose"
+  ],
+  "display_name": "Transpose",
+  "category": "Utility",
+  "theme": "transpose_blue",
+  "controls": [
+    {
+      "param_id": "coarse",
+      "param_index": 0,
+      "label": "Coarse",
+      "type": "knob",
+      "unit": "st"
+    },
+    {
+      "param_id": "fine",
+      "param_index": 1,
+      "label": "Fine",
+      "type": "knob",
+      "unit": "cents"
+    },
+    {
+      "param_id": "formants",
+      "param_index": 2,
+      "label": "Formants",
+      "type": "toggle",
+      "unit": ""
+    },
+    {
+      "param_id": "mix",
+      "param_index": 3,
+      "label": "Mix",
+      "type": "knob",
+      "unit": "%"
+    },
+    {
+      "param_id": "quality",
+      "param_index": 4,
+      "label": "Quality",
+      "type": "selector",
+      "unit": ""
+    }
+  ]
+}

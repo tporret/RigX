@@ -1,0 +1,173 @@
+# RigX
+
+RigX is a Windows guitar rig, effects host and practice tool. Run the standalone app with an audio interface or load RigX as a VST3 effect in a DAW.
+
+[Download RigX v0.1.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.1.0/RigX-v0.1.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.1.0)
+
+Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
+
+The 15 factory presets require six **separate** NAM downloads. Follow the [capture guide](assets/starter_pack/Factory/README.md). The assets root is `Standalone/assets` or `VST3/RigX.vst3/Contents/Resources/assets`. Install captures before copying the plugin. You can build a rig with the native effects without these downloads.
+
+## Start playing
+
+1. In the standalone app, open **Options** and select your audio device, guitar input and stereo outputs. The Windows build supports ASIO. In a DAW, use the host's audio settings.
+2. Open **Rig**, select an empty slot and choose a block from **Library**. Start with Serial for a single chain. Choose parallel paths, cascaded splits or Nested Dual to blend multiple tones. RigX compensates for reported processing latency across branches.
+3. Choose **NAM Capture Loader** to open a `.nam` file directly. No separate NAM plugin is required. **AIDA-X Loader** loads compatible models. Add **Dual-IR Cabinet** after an amp-only capture to blend two cabinet impulse responses.
+4. Select a block to edit its faceplate. Use **Open Native UI** for hosted effects that provide an editor. Use **Save** to store your rig as a `.rigx` preset.
+
+## Factory presets
+
+The preset selector and Library include [15 song-inspired factory rigs](assets/starter_pack/Factory/README.md) using native RigX effects and six local NAM amp-and-cab captures. See the guide for pickup suggestions, download links and redistribution restrictions.
+
+## Live MIDI and MIDI Learn
+
+1. In standalone, open **Options → Audio/MIDI Settings** and enable your controller in the MIDI input list. In a DAW, route MIDI to the RigX VST3 effect. The light beside **MIDI Learn** flashes on CC, note and program messages.
+2. Click **MIDI Learn** in the footer, then click a knob, slider or supported button. The amber outline marks the waiting control. Move the pedal or press a switch. Learn closes automatically. To cancel, click **MIDI Learn** again. Enable **Omni** before learning to accept any channel.
+3. Right-click the control to check the assignment, relearn, clear, invert an expression pedal or choose **Toggle** or **Momentary** on switches. Toggle responds to a CC crossing 64 upwards. Momentary follows the switch and can be inverted. If the controller itself alternates 127 and 0 on each press, choose Momentary. A Note On triggers a switch and Note Off releases it.
+4. Save the rig. Each file and DAW session stores up to 256 assignments. Undo and Redo include mapping edits. **Global map** keeps the current assignments when opening another rig file in this editor. Slot assignments use physical positions. A parameter waits for the matching block or plugin in that position.
+
+Try CC 11 on Flux cutoff and a footswitch on a slot's **Active** button or card footer. You can also learn Input mute, Tuner, Master Limit, Snap A/B, Jam transport and tap tempo, track record, play/pause, overdub, mute, clear, Clear All and Bar Snap. The input mute fades the dry input while Jam continues. The tuner reads the signal before this mute.
+
+Learn a Program Change on **Snap A/B** to alternate snapshots. Both sides share the same MIDI map. VST3 hosts vary in MIDI support. Host program selection appears as a channel 1 program change, and a host may suppress repeated selection of the same program. Use CC or notes for repeated footswitch presses in those hosts.
+
+Native expression controls use a 20 ms ramp updated at most 64 samples apart. MIDI never calls third-party editors, changes host latency or restores a snapshot inside the audio callback. Hosted controls receive coalesced values on the message thread. Tuner navigation requires an open editor.
+
+Run the MIDI checks with `ctest --test-dir build-release -C Release -R RigXMidi --output-on-failure`.
+
+## NAM input calibration
+
+Select a loaded **NAM Capture Loader** block. In the calibration strip above the knobs, choose the exact interface and generation. Set the hardware to its instrument or Hi-Z input, minimum gain, without a pad or boost. In a DAW, place RigX first on an unprocessed input at unity gain.
+
+1. The dropdown sets **Interface**, the analog input level in dBu that reaches digital full scale. Existing rigs keep their stored setting. New slots default to +12 dBu. A capture without input calibration metadata also uses +12 dBu.
+2. Turn the guitar volume up. Click **Check 10 s** and play the loudest chords and single notes you expect to use. The check measures ten seconds of incoming audio before any RigX blocks. It reports the larger left/right sample peak in dBFS, flags clipping and weak signals, and checks for a silent channel. If your DAW suspends processing, enable input monitoring or start playback.
+3. Leave normal guitar dynamics intact. The check does not normalize the DI or change gain. If the interface clip light comes on, correct it at the hardware and check again. NAM averages the stereo input, so a signal on just one side reaches the model about 6 dB lower than the same signal on both sides.
+4. For another interface or a known different gain setting, select **Manual** and adjust Interface. For example, adding exactly 6 dB of analog gain to a +16 dBu instrument input makes its effective reference +10 dBu. Playing alone cannot determine an unknown analog reference.
+
+RigX applies the interface reference minus the capture reference, plus the Input knob trim. The profile ID and numeric reference are saved per NAM slot in presets, snapshots and DAW state. The numeric value remains authoritative. The peak measurement is temporary.
+
+| Instrument input | Reference at minimum gain |
+| --- | ---: |
+| [Focusrite Scarlett Solo (4th Gen)](https://userguides.focusrite.com/hc/en-gb/articles/17505454908562-Scarlett-Solo-4th-Gen-Specifications) | +12 dBu |
+| [Focusrite Scarlett 2i2 (3rd Gen)](https://userguides.focusrite.com/hc/en-gb/articles/23031328747026-2i2-3rd-Gen-specifications) | +12.5 dBu |
+| [Focusrite Scarlett 2i2 (4th Gen)](https://userguides.focusrite.com/hc/en-gb/articles/19640392541202-Scarlett-2i2-4th-Gen-Specifications) | +12 dBu |
+| [MOTU M2 (front instrument)](https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf#page=28) | +16 dBu |
+| [MOTU M4 (front instrument)](https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf#page=28) | +16 dBu |
+| [Audient iD4 MKII (DI)](https://support.audient.com/hc/en-us/articles/360055048851-iD4-MKII-Technical-Specifications) | +12 dBu |
+| [Audient iD14 MKII (DI)](https://support.audient.com/hc/en-us/articles/360054621132-iD14-MKII-Technical-Specifications) | +12 dBu |
+| [IK AXE I/O (instrument 1/2)](https://ikmultimedia.com/products/axeio/?pkey=axe-io) | +14 dBu |
+| [IK AXE I/O ONE](https://ikmultimedia.com/products/axeioone?p=specs) | +10.5 dBu |
+
+[Interface profiles](assets/interface_profiles.json) are embedded in the standalone and VST3 at build time. Rebuild after editing the catalog.
+
+## Precision tuner
+
+Choose **Tuner** next to Rig and Jam. Play one string at a time with the other strings muted. The tuner reads the stronger dry input before the rig, including before Transpose. It uses no effect slot and adds no latency to the audio path.
+
+- **Auto** finds the nearest chromatic note. The needle shows ±50 cents. Amber indicates flat or sharp, and green indicates a pitch within one cent of the target.
+- For a fixed target, select Standard, Drop D, Eb Standard or DADGAD, then select a numbered string. String 6 is the lowest. The cents readout continues beyond the meter range. Return to Auto for chromatic detection.
+- **A4** defaults to 440 Hz and adjusts from 432 to 446 Hz independently of Jam.
+- **Mute output** fades the entire mix to silence while tuning, including drums and loops. Playback continues. Switching tabs or closing the editor restores the output. Tuning preferences belong to the current app or plugin instance and are independent of rig presets.
+
+The detector uses about 0.11 seconds of input history. Audio capture runs only while the tuner is active. Pitch analysis runs on the editor timer. Run the generated-signal and editor checks with `ctest --test-dir build-release -C Release -R RigXTuner -V`.
+
+## Built-in effects
+
+[View the Core Series faceplates](docs/Core-Series.png). Search the Library by the new name, previous name or effect type. The new names are display labels. Existing presets, MIDI mappings and host automation retain their identifiers.
+
+| Family | Blocks |
+| --- | --- |
+| Dynamics | Latch (Noise Gate), Silence, Squeeze, Ceiling |
+| Boost, drive and distortion | Lift, Verdant, Honeycomb (Yellow Drive), Riot, Velvet, Chainsaw |
+| EQ | Contour |
+| Modulation | Lagoon (Blue Chorus), Dimension, Mach One (Jet Flange), Sunspin (Warm Phase), Flux |
+| Delay | Patina (Bucket Delay), Parallax (MicroPitch Delay), Prism (Crystals Reverse Delay), Nebula |
+| Reverb | Afterglow (Ambient FDN Verb), Ethereal |
+| Utility | Transpose, Relay (Pre-Amp Looper) |
+| Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), Baffle (Dual-IR Cabinet) |
+| Routing | Fork (Splitter), Alloy (Mixer) |
+
+### Silence
+
+Choose **Library → Dynamics → Silence**, next to Noise Gate. Put Silence in PRE before drive or a high-gain amp capture. It reduces steady hum and hiss while you play. A gate can still help mute the gaps.
+
+1. Start in **Adaptive**. Mute the strings briefly so the noise floor can settle. Keep the guitar turned up at its playing volume.
+2. For a fixed profile, mute the strings and click **Learn**. The faceplate switches to **Learned Profile** and shows **LEARNING**. Let it hear just the noise for about a second, then click Learn again. **PROFILED** means the captured spectrum is in use.
+3. **Reduction** caps attenuation at 0–36 dB. Increase **Sensitivity** to suppress more or lower it if quiet notes fade. Raise **Smoothing** for steadier reduction and lower it for faster response. **Mix** blends with the latency-aligned dry signal. Floor shows estimated noise in dBFS, and Reduction shows estimated applied attenuation in dB.
+
+The six controls support DAW automation. When automating capture, set Mode to Learned Profile and switch Learn on only during muted input. A rig saves the settings with Learn off. The measured profile stays in the current block through bypass. A fresh instance or sample-rate change needs a new capture. With no profile, the indicator reads **ADAPTIVE**. Silence adds 1,024 samples (21.33 ms at 48 kHz), including in slot bypass.
+
+### Ethereal
+
+Choose **Library → Reverb → Ethereal**. Put it after the amp and cabinet for a pad that follows your guitar tone. For a separate ambient layer, use Mix at 100% on a parallel branch and blend it with the dry path at the mixer.
+
+1. Play a sustained chord. Click **Freeze** to latch it, or press **Hold** for a temporary freeze. The indicator shows **ARMED** while waiting for signal and **FREEZE** during the hold. Release Hold or switch Freeze off to fade back to live audio.
+2. Raise **Smear** for a longer wash between chords. Set **Spectral Shift** to +12 for octave shimmer or −12 for a lower drone. Use **Low Cut** and **High Cut** to leave room for the lead guitar.
+3. **Mix** blends the cloud with latency-aligned dry audio. **Output Level** trims the combined signal.
+
+All seven settings, including the Freeze latch, support DAW automation and preset recall. Hold is temporary. Presets store settings only. Reopening a frozen preset arms the next capture. Bypassing clears the held sound and retains the 2,048-sample path delay (42.67 ms at 48 kHz).
+
+### Transpose
+
+Choose **Library → Utility → Transpose**. For virtual drop tuning, place it in PRE before the amp, set Coarse to −2 and leave Mix at 100%. For an octave-down layer, try −12 and Mix at 35%. The dry signal is delayed to match the shifted path.
+
+- **Coarse** covers ±24 semitones in whole steps. **Fine** adds ±100 cents. Double-click either knob to return to zero.
+- **Formants** approximates the original spectral envelope. Try it on vocals or sustained synth sounds.
+- **Live 1024** adds 1,024 samples (21.33 ms at 48 kHz). **Detail 2048** adds 2,048 samples (42.67 ms) for improved separation of nearby notes. Both use 4× overlap. Slot bypass keeps the delay for path alignment.
+- Quality is saved in rigs, undo history and A/B snapshots. Switch between takes because changing quality rebuilds the slot and clears its history. Coarse, Fine, Formants and Mix support DAW automation.
+
+See the [spectral engine guide](source/dsp/spectral/README.md) for the portable DSP API and test commands.
+
+### Ceiling, Flux and Nebula
+
+- **Dynamics → Ceiling** is a stereo-linked limiter. Set Input, Ceiling and Release, then watch GR for gain reduction. The detector estimates intersample peaks at 4× the sample rate. Lookahead adds 128 samples (2.67 ms at 48 kHz) and RigX aligns parallel paths automatically. Slot bypass retains that delay.
+- **Master limit** in the footer applies a separate Ceiling after guitar and Jam drums are summed. It defaults to off. Enabling it adds 128 samples and uses a fixed −1 dBTP target and 120 ms release. A slot limiter plus master limiting adds 256 samples along that path. Switch between takes because the output latency changes.
+- **Modulation → Flux** combines low-pass, high-pass, band-pass and notch modes with Tanh, Tape or Tube drive. For auto-wah, try band-pass, Cutoff 450 Hz, Resonance 3 and Envelope +3 octaves. Negative Envelope sweeps down as you pick harder. Set Envelope to zero for LFO sweeps or automate Expression from your DAW.
+- **Delay → Nebula** layers up to 16 grains from six seconds of stereo history. Try it fully wet on a parallel branch. Position sets the capture offset, Spray varies it, and Jitter varies pitch. Choose Forward, Reverse or Random and Hann, Tukey or Perc windows. Play a chord before engaging Freeze. A saved freeze setting recalls an empty buffer, so release Freeze to capture fresh audio after loading.
+
+### Spatial effects
+
+All three have slate faceplates and zero added dry-path latency. Try them after the cabinet, or put them on a parallel branch with **Mix** at 100% and blend at the mixer.
+
+- **Ambient FDN Verb** builds a stereo wash with pre-delay, diffusion, modulation, filtering and Gravity for room size. Decay ranges from 0.5 to 60 seconds. Play a chord, let the tail build, then engage **Freeze** to sustain it.
+- **MicroPitch Delay** gives the left and right voices independent pitch and delay, plus feedback, cross-feed, tone and width. Try −9 and +9 cents for subtle widening. **Semitones** changes the pitch range from ±50 cents to ±12 semitones.
+- **Crystals Reverse Delay** plays overlapping reverse grains at two pitches, initially +12 and +7 semitones. Adjust grain size from 80 to 1,000 ms, then shape the repeats with feedback, spread, diffusion and filtering.
+
+The DAW exposes 72 controls per slot across the nine effects described above. Automation stays at the slot position when you move a block. Its settings travel with the block. Presets store normalized settings and a Base64 patch. Freeze audio and delay tails are temporary.
+
+## Loop and jam
+
+Add one **Pre-Amp Looper** in PRE or Serial. It records the dry stereo input, so you can change the downstream amp and cabinet while a phrase plays. Each of four tracks holds up to 60 seconds and supports overdub, last-pass undo/redo, play/pause, mute, solo, level and clear. Dry Monitor and Loop Mix balance live and recorded sound.
+
+Switch to **Jam** to control the same looper, practice over synthesized drums and explore the 0–24 fretboard. The drums feed the master after the guitar effects. They keep playing when you return to Rig. Press **Stop** in Jam to silence them.
+
+- **Looper First** follows Track 1. Set the assumed bars and record a phrase. The estimate assumes four beats per bar.
+- **Drums First** uses Jam tempo. Enable **Bar snap** to align recording and overdubs to drum downbeats.
+- Tap a tempo or enter BPM, choose 4/4, 3/4, 6/8 or 12/8 and optionally count in for one bar. Choose Classic Rock, Blues Shuffle, Funk, Metal Double-Kick, Lo-Fi / Chill or Acoustic. Adjust energy, fills, volume and room sound, or edit four lanes of 16 steps.
+- Choose a key and scale, then select Standard, Drop D, Eb or DADGAD. Switch between note names and intervals, or focus on one of five positions. Amber marks roots and bright notes mark thirds and fifths.
+
+See the [looper guide](docs/PRE_AMP_LOOPER.md) and [Jam guide](docs/JAM.md).
+
+## Plugin library and session recall
+
+Use **Scan FX** for VST3, CLAP and LV2 effects. The menu beside it manages trusted search folders and full rescans. Standalone and VST3 share the Windows catalog at `%APPDATA%\RigX\Plugins-v1.xml`. Startup reads the cache. **Folder…** selects your preset, model and IR library.
+
+Rig files and DAW sessions retain routing, bypass, native settings, hosted patches, Jam settings and looper configuration. **Recorded loops are session-only.** Keep model and IR files available at their saved paths when transferring rigs. See [plugin library and DAW recall](docs/PLUGIN_LIBRARY.md).
+
+## Build and test on Windows
+
+Use Visual Studio 2022 C++ Build Tools, the Windows SDK, Git, CMake and JUCE 8.0.6. Run from the RigX folder in PowerShell with CMake and CTest on PATH. Skip the clone if JUCE is already installed under external/JUCE. The factory audio test requires the separate captures.
+
+```powershell
+git clone --depth 1 --branch 8.0.6 https://github.com/juce-framework/JUCE.git external/JUCE
+.\build-release.ps1
+cmake --build build-release --config Release --target RigXTests RigXJamChordTests RigXSpatialTests RigXSpectralTests --parallel 4
+ctest --test-dir build-release -C Release --output-on-failure
+```
+
+Find the outputs under `build-release/RigX_artefacts/Release/` in `Standalone/RigX.exe` and `VST3/RigX.vst3`. Copy the entire VST3 bundle to install it.
+
+The [portable C++20 spatial library](source/dsp/spatial/README.md) includes independent build instructions. See the [manifest schema](docs/MANIFEST_SCHEMA.md) for effect descriptors.
+
+## License
+
+RigX is distributed under the [GNU Affero General Public License v3.0](LICENSE) without warranty. Third-party components retain their respective licenses. See [third-party notices](ThirdPartyNotices.txt).

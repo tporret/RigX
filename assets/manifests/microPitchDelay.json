@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.microPitchDelay",
+  "match": [
+    "rigx.native.microPitchDelay"
+  ],
+  "display_name": "MicroPitch Delay",
+  "category": "Delay",
+  "theme": "reverb_slate",
+  "controls": [
+    {
+      "param_id": "mix",
+      "param_index": 0,
+      "label": "Mix",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "pitch_a",
+      "param_index": 1,
+      "label": "Pitch A",
+      "type": "knob",
+      "unit": "ct",
+      "format": "plugin"
+    },
+    {
+      "param_id": "pitch_b",
+      "param_index": 2,
+      "label": "Pitch B",
+      "type": "knob",
+      "unit": "ct",
+      "format": "plugin"
+    },
+    {
+      "param_id": "semitones",
+      "param_index": 3,
+      "label": "Semitones",
+      "type": "toggle",
+      "unit": "",
+      "format": "onOff"
+    },
+    {
+      "param_id": "delay_a",
+      "param_index": 4,
+      "label": "Delay A",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "delay_b",
+      "param_index": 5,
+      "label": "Delay B",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "feedback",
+      "param_index": 6,
+      "label": "Feedback",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "cross_feed",
+      "param_index": 7,
+      "label": "Cross-Feed",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "tone",
+      "param_index": 8,
+      "label": "Tone",
+      "type": "knob",
+      "unit": "Hz",
+      "format": "plugin"
+    },
+    {
+      "param_id": "width",
+      "param_index": 9,
+      "label": "Width",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.dragonfly_plate",
+  "match": ["Dragonfly Plate Reverb"],
+  "display_name": "Dragonfly Plate Reverb",
+  "theme": "reverb_slate",
+  "category": "Reverb",
+  "controls": [
+    {"param_id":"2","label":"Dry Level","type":"knob"},
+    {"param_id":"3","label":"Wet Level","type":"knob"},
+    {"param_id":"4","label":"Algorithm","type":"selector"},
+    {"param_id":"5","label":"Width","type":"knob"},
+    {"param_id":"6","label":"Predelay","type":"knob"},
+    {"param_id":"7","label":"Decay","type":"knob"},
+    {"param_id":"10","label":"Dampen","type":"knob"}
+  ]
+}

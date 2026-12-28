@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "verdant",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Drive",
+          "value": 0.17
+        },
+        {
+          "id": "Tone",
+          "value": 0.57
+        },
+        {
+          "id": "Level",
+          "value": 0.7142857
+        }
+      ]
+    },
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://FNDR BFSR VB Edge WRM2 CAB FREE.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.5208333
+        },
+        {
+          "id": "Output",
+          "value": 0.60416667
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.4583333
+        },
+        {
+          "id": "High",
+          "value": 0.5416667
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "ambientFdnVerb",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mix",
+          "value": 0.1
+        },
+        {
+          "id": "pre_delay",
+          "value": 0.056
+        },
+        {
+          "id": "decay",
+          "value": 0.0184874
+        },
+        {
+          "id": "freeze",
+          "value": 0
+        },
+        {
+          "id": "mod_rate",
+          "value": 0.05
+        },
+        {
+          "id": "mod_depth",
+          "value": 0.18
+        },
+        {
+          "id": "diffusion",
+          "value": 0.83
+        },
+        {
+          "id": "damping",
+          "value": 0.2588235
+        },
+        {
+          "id": "hpf",
+          "value": 0.16
+        },
+        {
+          "id": "gravity",
+          "value": 0.2277778
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

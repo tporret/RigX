@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "gate",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Threshold",
+          "value": 0.47
+        },
+        {
+          "id": "Attack",
+          "value": 0.005
+        },
+        {
+          "id": "Hold",
+          "value": 0.006
+        },
+        {
+          "id": "Release",
+          "value": 0.14
+        },
+        {
+          "id": "Input tap",
+          "value": 1
+        },
+        {
+          "id": "Stereo link",
+          "value": 1
+        },
+        {
+          "id": "RMS",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://MES DRECF RD Gain2 BAL O808 CAB.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.4583333
+        },
+        {
+          "id": "Output",
+          "value": 0.3125
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.5833333
+        },
+        {
+          "id": "High",
+          "value": 0.5416667
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "ambientFdnVerb",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mix",
+          "value": 0.05
+        },
+        {
+          "id": "pre_delay",
+          "value": 0.036
+        },
+        {
+          "id": "decay",
+          "value": 0.0058824
+        },
+        {
+          "id": "freeze",
+          "value": 0
+        },
+        {
+          "id": "mod_rate",
+          "value": 0.05
+        },
+        {
+          "id": "mod_depth",
+          "value": 0.18
+        },
+        {
+          "id": "diffusion",
+          "value": 0.83
+        },
+        {
+          "id": "damping",
+          "value": 0.2294118
+        },
+        {
+          "id": "hpf",
+          "value": 0.16
+        },
+        {
+          "id": "gravity",
+          "value": 0.1111111
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+<!-- RigX | Paste this entire fragment into one full-width WordPress Custom HTML block. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Space+Grotesk:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+.rigx-page {
+ --ink:#102c2c; --paper:#f8f3e8; --orange:#ff692f; --sea:#08736b; --mint:#8eebcc;
+ --display:"Archivo Black",Arial,sans-serif; --mono:"IBM Plex Mono",monospace;
+ font:400 17px/1.6 "Space Grotesk",system-ui,sans-serif; color:var(--ink);
+ background:var(--paper); container:rigx / inline-size; isolation:isolate;
+}
+.rigx-page *, .rigx-page *::before, .rigx-page *::after {box-sizing:border-box}
+.rigx-page :is(h1,h2,h3,p,figure,section,footer,nav,article) {margin:0;padding:0;color:inherit;background:none;text-transform:none}
+.rigx-page :is(h1,h2,h3) {font:400 clamp(34px,5cqw,68px)/1 var(--display);letter-spacing:-.063em;text-wrap:balance}
+.rigx-page h1 {font-size:clamp(42px,6.8cqw,92px);line-height:.98}
+.rigx-page h3 {font-size:clamp(21px,2.3cqw,30px);letter-spacing:-.045em}
+.rigx-page p {font:inherit;letter-spacing:normal;max-width:54ch}
+.rigx-page a {color:inherit;text-decoration:none;box-shadow:none}
+.rigx-page :focus-visible {outline:3px solid currentColor;outline-offset:5px}
+.rigx-page [id] {scroll-margin-top:90px}
+.rigx-page .rx-wrap {width:min(90%,1180px);margin-inline:auto}
+.rigx-page .rx-row {display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.rigx-page .rx-split {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%}
+.rigx-page .rx-band {padding-block:clamp(52px,7cqw,106px)}
+.rigx-page .rx-tag {font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.1em;margin-bottom:20px}
+.rigx-page .rx-tag::before {content:"";display:inline-block;width:26px;height:9px;margin-right:10px;background:repeating-linear-gradient(110deg,var(--orange) 0 5px,transparent 5px 8px)}
+.rigx-page .rx-copy {margin-top:23px;font-size:clamp(17px,1.55cqw,20px)}
+.rigx-page .rx-nav {position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid #102c2c33;font-weight:700;font-size:15px}
+.rigx-page .rx-nav .rx-wrap {min-height:74px}
+.rigx-page .rx-brand {font:400 32px/1 var(--display);letter-spacing:-.09em;transform:skew(-9deg)}
+.rigx-page .rx-brand span {color:#df4813}
+.rigx-page .rx-links {display:flex;gap:clamp(14px,3cqw,42px)}
+.rigx-page .rx-links a:hover,.rigx-page footer a:hover {text-decoration:underline;text-underline-offset:5px}
+.rigx-page .rx-btn {display:inline-flex;align-items:center;justify-content:center;gap:1.2em;padding:14px 22px;border-radius:6px;background:var(--ink);color:var(--paper);font:700 16px/1.3 "Space Grotesk",sans-serif}
+.rigx-page .rx-btn:hover {background:var(--sea);color:white}
+.rigx-page .rx-nav .rx-btn {padding:11px 16px;font-size:14px}
+.rigx-page .rx-actions {display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-top:30px;font-size:16px;font-weight:700}
+.rigx-page .rx-actions a+a {border-bottom:2px solid var(--orange)}
+.rigx-page .rx-accent {color:var(--sea)}
+.rigx-page .rx-art {position:relative;container-type:inline-size;aspect-ratio:1.16;background:radial-gradient(#102c2c30 1px,transparent 1.5px) 0 0/14px 14px}
+.rigx-page .rx-art::before {content:"";position:absolute;inset:0 8%;background:var(--orange);border-radius:50%}
+.rigx-page .rx-amp {position:absolute;inset:19% 3% 17%;padding:3.4%;border-radius:4cqw;background:linear-gradient(165deg,#344643,#121f20 65%);box-shadow:inset 0 .6cqw .6cqw #ffffff40,inset 0 -1cqw #081616,0 3cqw 3cqw #102c2c55;transform:rotate(-5deg)}
+.rigx-page .rx-amp::before {content:"";position:absolute;left:33%;top:-10%;width:34%;height:11%;border:2.6cqw solid #152422;border-bottom:0;border-radius:6cqw 6cqw 0 0;box-shadow:inset 0 .5cqw #a29578}
+.rigx-page .rx-grill {height:67%;display:grid;place-items:center;border:.5cqw solid #c5af85;border-radius:1.6cqw 1.6cqw 0 0;background:repeating-linear-gradient(90deg,#10201cc9 0 .45cqw,transparent .45cqw 1cqw),repeating-linear-gradient(0deg,#817664 0 .45cqw,#282e28 .45cqw .94cqw);box-shadow:inset 0 0 4cqw #000}
+.rigx-page .rx-grill b {font:400 12cqw/1 var(--display);color:#fff7d9;letter-spacing:-.1em;transform:skew(-12deg);text-shadow:0 .5cqw #776444,0 1cqw 1cqw #000}
+.rigx-page .rx-face {height:33%;background:linear-gradient(115deg,#b7a27c,#f6e7ba 42%,#c8b589);display:flex;align-items:center;justify-content:space-evenly;border-radius:0 0 1.6cqw 1.6cqw;box-shadow:inset 0 .6cqw 1cqw #23180055}
+.rigx-page .rx-face span {font:600 1.65cqw/1 var(--mono);text-align:center;color:#182825}
+.rigx-page .rx-face i {display:block;width:8cqw;height:8cqw;margin:0 auto 1.4cqw;position:relative;border-radius:50%;background:radial-gradient(circle at 40% 30%,#4b5751,#121614 66%);box-shadow:0 .6cqw .8cqw #251a0b99,inset 0 0 0 .5cqw #101615}
+.rigx-page .rx-face i::after {content:"";position:absolute;left:46%;top:3%;width:8%;height:39%;background:ivory;transform-origin:50% 120%;transform:rotate(var(--angle))}
+.rigx-page .rx-face::before {content:"";width:3.8cqw;height:3.8cqw;border-radius:50%;background:#111;box-shadow:0 0 0 .75cqw silver,0 0 0 1cqw #45473e}
+.rigx-page .rx-face::after {content:"";width:3cqw;height:3cqw;border-radius:50%;background:#fff8a5;box-shadow:0 0 0 .65cqw #ac380c,0 0 3cqw 1cqw #ff5c07}
+.rigx-page .rx-dark {background:var(--ink);color:var(--paper)}
+.rigx-page .rx-dark .rx-accent {color:var(--mint)}
+.rigx-page .rx-strip {background:var(--orange);padding:16px 0}
+.rigx-page .rx-strip .rx-row {justify-content:space-evenly;font:600 13px/1.3 var(--mono);text-transform:uppercase;gap:12px}
+.rigx-page .rx-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:38px 4%;margin-top:52px}
+.rigx-page .rx-grid article {border-top:1px solid #ffffff50;padding-top:22px}
+.rigx-page .rx-grid small {font:500 13px var(--mono);color:var(--mint);display:block;margin-bottom:17px}
+.rigx-page .rx-grid p {color:#c4d9d3;margin-top:14px;font-size:16px}
+.rigx-page .rx-jam {background:#d5ebe2}
+.rigx-page .rx-chart {margin-top:40px;padding:3%;background:var(--ink);border-radius:16px;color:var(--paper)}
+.rigx-page .rx-chart .rx-row {font:600 clamp(11px,1.3cqw,15px) var(--mono);gap:10px}
+.rigx-page .rx-chords {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0}
+.rigx-page .rx-chord {container-type:inline-size;border:1px solid #ffffff40;border-radius:9px;text-align:center;padding:18px 0;background:#092222}
+.rigx-page .rx-chord b {font:400 clamp(20px,3cqw,36px)/1 var(--display)}
+.rigx-page .rx-chord small {color:var(--mint);font:500 14px var(--mono);margin-right:12px}
+.rigx-page .rx-box {position:relative;margin:21cqw auto 6cqw;width:65cqw;height:64cqw;background:linear-gradient(90deg,#92afa9 1px,transparent 1px) 0 0/20% 100%,linear-gradient(#92afa9 1px,transparent 1px) 0 0/100% 25%;box-shadow:1px 1px #92afa9,0 -2px var(--paper)}
+.rigx-page .rx-box span {position:absolute;transform:translate(-50%,-50%);height:11cqw;width:11cqw;border-radius:50%;font:600 7cqw/11cqw var(--mono)}
+.rigx-page .rx-dot {background:var(--paper);color:var(--ink)}
+.rigx-page .rx-root {background:var(--orange);color:var(--ink)}
+.rigx-page .rx-beats {display:grid;grid-template-columns:5em repeat(16,1fr);gap:5px;align-items:center;font:500 12px var(--mono);margin:6px 0}
+.rigx-page .rx-beats i {height:15px;background:#35524f;border-radius:3px}
+.rigx-page .rx-beats i:nth-child(4n+6) {margin-left:4px}
+.rigx-page .rx-beats .rx-hit {background:var(--beat)}
+.rigx-page .rx-chart figcaption {margin-top:18px;color:#c4d9d3;font-size:14px}
+.rigx-page .rx-list details {border-top:1px solid #102c2c55;padding:20px 0}
+.rigx-page .rx-list summary {cursor:pointer;font-weight:700;font-size:21px;list-style:none}
+.rigx-page .rx-list summary::-webkit-details-marker {display:none}
+.rigx-page .rx-list summary::after {content:"+";float:right;color:var(--sea)}
+.rigx-page .rx-list details[open] summary::after {content:"−"}
+.rigx-page .rx-list p {margin-top:12px}
+.rigx-page .rx-start {background:var(--orange)}
+.rigx-page .rx-start .rx-tag::before {background:var(--ink)}
+.rigx-page .rx-start p+p {margin-top:18px}
+.rigx-page footer {padding:24px 0;font-size:14px}
+@container rigx (max-width:850px) {
+ .rigx-page .rx-split {grid-template-columns:1fr;gap:36px}
+ .rigx-page .rx-grid {grid-template-columns:repeat(2,1fr)}
+ .rigx-page .rx-art {width:min(100%,470px);justify-self:center}
+ .rigx-page h1 {font-size:clamp(40px,10cqw,76px)}
+ .rigx-page .rx-links {display:none}
+}
+@container rigx (max-width:580px) {
+ .rigx-page .rx-grid {grid-template-columns:1fr;gap:24px}
+ .rigx-page .rx-chords {grid-template-columns:repeat(2,1fr)}
+ .rigx-page .rx-beats {gap:2px;font-size:10px}
+ .rigx-page .rx-beats i:nth-child(4n+6) {margin-left:1px}
+ .rigx-page .rx-strip .rx-row {display:grid;grid-template-columns:1fr 1fr;font-size:11px}
+ .rigx-page .rx-nav .rx-wrap {min-height:64px;gap:8px}
+ .rigx-page .rx-actions {gap:16px}
+ .rigx-page .rx-chart {padding:14px}
+}
+</style>
+<div class="rigx-page" id="rx-top">
+  <nav class="rx-nav" aria-label="RigX">
+    <div class="rx-wrap rx-row">
+      <a class="rx-brand" href="#rx-top">Rig<span>X</span></a>
+      <div class="rx-links"><a href="#rx-rig">The rig</a><a href="#rx-jam">Jam room</a><a href="#rx-live">Live controls</a></div>
+      <a class="rx-btn" href="#rx-windows">Download &darr;</a>
+    </div>
+  </nav>
+
+  <section class="rx-band">
+    <div class="rx-wrap rx-split">
+      <div>
+        <p class="rx-tag">Windows &nbsp; / &nbsp; Guitar rig &amp; FX</p>
+        <h1>Build a rig.<br><span class="rx-accent">Start a jam.</span></h1>
+        <p class="rx-copy">Plug your guitar into RigX. Pair an amp capture with your favorite pedals, lay down a loop and bring in the drums. Play standalone or take the same rig into your DAW.</p>
+        <div class="rx-actions"><a class="rx-btn" href="#rx-rig">Explore the rig &darr;</a><a href="#rx-jam">Try a progression &rarr;</a></div>
+      </div>
+      <div class="rx-art" aria-hidden="true">
+        <div class="rx-amp">
+          <div class="rx-grill"><b>RigX</b></div>
+          <div class="rx-face"><span><i style="--angle:38deg"></i>GAIN</span><span><i style="--angle:-35deg"></i>BASS</span><span><i style="--angle:65deg"></i>MID</span><span><i style="--angle:10deg"></i>TREBLE</span><span><i style="--angle:-52deg"></i>LEVEL</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="rx-strip"><div class="rx-wrap rx-row"><span>Standalone + VST3</span><span>NAM + AIDA-X</span><span>4-track looper</span><span>MIDI Learn</span></div></div>
+
+  <section class="rx-band rx-dark" id="rx-rig">
+    <div class="rx-wrap">
+      <p class="rx-tag">01 / The signal path</p>
+      <h2>From the first pedal<br><span class="rx-accent">to the last echo.</span></h2>
+      <div class="rx-grid">
+        <article><small>01 / INPUT</small><h3>Catch a clean take</h3><p>Put Relay before the amp and record a dry riff. Let it repeat while you swap amps and cabinets, so you hear the same picking on every pass.</p></article>
+        <article><small>02 / DRIVE</small><h3>Find the edge</h3><p>Push a clean amp with Lift, add a little grit with Honeycomb or kick in Chainsaw for a heavier rhythm part.</p></article>
+        <article><small>03 / AMP + CAB</small><h3>Pair two cabinets</h3><p>Open a NAM capture in Foundry or an AIDA-X model in Kiln. For an amp-only model, follow it with Baffle and blend two cabinet impulse responses.</p></article>
+        <article><small>04 / ROUTING</small><h3>Keep the attack</h3><p>Split the signal with Fork. Leave one side dry, send the other through a wash of reverb and bring them back together with Alloy.</p></article>
+        <article><small>05 / SPACE</small><h3>Give the tail a twist</h3><p>Start with Lagoon chorus and a warm Patina delay. For a different texture, feed the reverse repeats of Prism into Afterglow reverb.</p></article>
+        <article><small>06 / LIBRARY</small><h3>Bring your plug-ins</h3><p>Scan for VST3, CLAP and LV2 effects. Mix them with the built-in blocks and save the chain, routing and settings in a .rigx preset.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="rx-band rx-jam" id="rx-jam">
+    <div class="rx-wrap">
+      <p class="rx-tag">02 / The Jam tab</p>
+      <div class="rx-split">
+        <h2>Four chords.<br><span class="rx-accent">Your next riff.</span></h2>
+        <p>Set the key to C, choose Major and open the Pop/Rock progression in Chords. Play one chord per bar as the highlight moves. Switch to Scales to find a melody over the same loop.</p>
+      </div>
+      <figure class="rx-chart">
+        <div class="rx-row"><span>POP/ROCK &nbsp; / &nbsp; C MAJOR</span><span>96 BPM &nbsp; &middot; &nbsp; 4/4</span></div>
+        <div class="rx-chords">
+        <div class="rx-chord"><small>I</small><b>C</b>
+          <div class="rx-box" role="img" aria-label="C, low to high strings: mute, 3, 2, open, 1, open">
+            <span style="left:0%;top:-15%">X</span>
+            <span class="rx-dot rx-root" style="left:20%;top:62.5%">3</span>
+            <span class="rx-dot" style="left:40%;top:37.5%">2</span>
+            <span style="left:60%;top:-15%">O</span>
+            <span class="rx-dot rx-root" style="left:80%;top:12.5%">1</span>
+            <span style="left:100%;top:-15%">O</span>
+          </div>
+        </div>
+        <div class="rx-chord"><small>V</small><b>G</b>
+          <div class="rx-box" role="img" aria-label="G, low to high strings: 3, 2, open, open, open, 3">
+            <span class="rx-dot rx-root" style="left:0%;top:62.5%">2</span>
+            <span class="rx-dot" style="left:20%;top:37.5%">1</span>
+            <span style="left:40%;top:-15%">O</span>
+            <span class="rx-root" style="left:60%;top:-15%">O</span>
+            <span style="left:80%;top:-15%">O</span>
+            <span class="rx-dot rx-root" style="left:100%;top:62.5%">3</span>
+          </div>
+        </div>
+        <div class="rx-chord"><small>vi</small><b>Am</b>
+          <div class="rx-box" role="img" aria-label="Am, low to high strings: mute, open, 2, 2, 1, open">
+            <span style="left:0%;top:-15%">X</span>
+            <span class="rx-root" style="left:20%;top:-15%">O</span>
+            <span class="rx-dot" style="left:40%;top:37.5%">3</span>
+            <span class="rx-dot rx-root" style="left:60%;top:37.5%">4</span>
+            <span class="rx-dot" style="left:80%;top:12.5%">2</span>
+            <span style="left:100%;top:-15%">O</span>
+          </div>
+        </div>
+        <div class="rx-chord"><small>IV</small><b>F</b>
+          <div class="rx-box" role="img" aria-label="F, low to high strings: 1, 3, 3, 2, 1, 1">
+            <span class="rx-dot rx-root" style="left:0%;top:12.5%">1</span>
+            <span class="rx-dot" style="left:20%;top:62.5%">3</span>
+            <span class="rx-dot rx-root" style="left:40%;top:62.5%">4</span>
+            <span class="rx-dot" style="left:60%;top:37.5%">2</span>
+            <span class="rx-dot" style="left:80%;top:12.5%">1</span>
+            <span class="rx-dot rx-root" style="left:100%;top:12.5%">1</span>
+          </div>
+        </div>
+        </div>
+      <div class="rx-beats" style="--beat:#ff8049" aria-hidden="true">Kick<i class="rx-hit"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="rx-hit"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="rx-beats" style="--beat:#f8f3e8" aria-hidden="true">Snare<i></i><i></i><i></i><i></i><i class="rx-hit"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="rx-hit"></i><i></i><i></i><i></i></div>
+      <div class="rx-beats" style="--beat:#8eebcc" aria-hidden="true">Hi-hat<i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i></div>
+        <figcaption>Standard tuning &middot; Open voicings &middot; Orange marks the roots. Repeat this beat each bar with kick on 1 and 3, snare on 2 and 4, and eighth notes on the hi-hat.</figcaption>
+      </figure>
+      <p class="rx-copy">Try all eight progressions in a new key, switch to barre chords or tune down to Drop D for power chords. The drums keep playing while you head back to Rig to adjust your tone.</p>
+    </div>
+  </section>
+
+  <section class="rx-band" id="rx-live">
+    <div class="rx-wrap rx-split">
+      <div><p class="rx-tag">03 / Live controls</p><h2>Keep your hands<br><span class="rx-accent">on the strings.</span></h2></div>
+      <div class="rx-list">
+        <details open><summary>Map a footswitch</summary><p>Click MIDI Learn, select a control and press your switch. Assign a pedal to sweep a filter, tap the tempo or alternate between snapshots A and B.</p></details>
+        <details><summary>Layer four tracks</summary><p>Record up to 60 seconds per track. Overdub a harmony, undo the last pass or mute the rhythm part with your foot. Recorded loops last for the session.</p></details>
+        <details><summary>Tune between songs</summary><p>Mute the guitar input and open Tuner. It reads your dry signal before the effects, even when you use Transpose. The Jam drums can keep running.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="rx-band rx-start" id="rx-windows">
+    <div class="rx-wrap rx-split">
+      <div><p class="rx-tag">04 / Windows x64</p><h2>Plug in and play.</h2>
+        <div class="rx-actions"><a class="rx-btn" href="https://github.com/tporret/RigX/releases/download/v0.1.0/RigX-v0.1.0-Windows-x64.zip">Download v0.1.0 &darr;</a><a href="https://github.com/tporret/RigX/releases/tag/v0.1.0">Release notes</a></div>
+        <p class="rx-copy">Unsigned Windows x64 ZIP with standalone and VST3. Factory rigs require <a style="text-decoration:underline" href="https://github.com/tporret/RigX/blob/v0.1.0/assets/starter_pack/Factory/README.md">separate NAM downloads</a>.</p>
+      </div>
+      <div>
+        <p><strong>Standalone</strong><br>Extract the ZIP, open RigX.exe in the Standalone folder and choose your interface in Options &rarr; Audio/MIDI Settings. Keep the assets folder beside the app.</p>
+        <p><strong>In your DAW</strong><br>Copy the complete RigX.vst3 folder to <span style="overflow-wrap:anywhere">C:\Program Files\Common Files\VST3\</span> and rescan your plug-ins. Insert RigX as an effect on your guitar track.</p>
+      </div>
+    </div>
+  </section>
+  <footer class="rx-dark"><div class="rx-wrap rx-row"><span>RigX &nbsp; / &nbsp; Built by <a href="https://porretto.com">porretto.com</a></span><a href="#rx-top">Back to top &uarr;</a></div></footer>
+</div>

@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "verdant",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Drive",
+          "value": 0.29
+        },
+        {
+          "id": "Tone",
+          "value": 0.36
+        },
+        {
+          "id": "Level",
+          "value": 0.6904762
+        }
+      ]
+    },
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://MRSH JT100 I Crunch BAL3 CAB2.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.5625
+        },
+        {
+          "id": "Output",
+          "value": 0.4375
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.5416667
+        },
+        {
+          "id": "High",
+          "value": 0.375
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "microPitchDelay",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mix",
+          "value": 0.2
+        },
+        {
+          "id": "pitch_a",
+          "value": 0.48
+        },
+        {
+          "id": "pitch_b",
+          "value": 0.52
+        },
+        {
+          "id": "semitones",
+          "value": 0
+        },
+        {
+          "id": "delay_a",
+          "value": 0.3043043
+        },
+        {
+          "id": "delay_b",
+          "value": 0.3933934
+        },
+        {
+          "id": "feedback",
+          "value": 0.3052632
+        },
+        {
+          "id": "cross_feed",
+          "value": 0.32
+        },
+        {
+          "id": "tone",
+          "value": 0.28
+        },
+        {
+          "id": "width",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "type": "ambientFdnVerb",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mix",
+          "value": 0.14
+        },
+        {
+          "id": "pre_delay",
+          "value": 0.124
+        },
+        {
+          "id": "decay",
+          "value": 0.0462185
+        },
+        {
+          "id": "freeze",
+          "value": 0
+        },
+        {
+          "id": "mod_rate",
+          "value": 0.05
+        },
+        {
+          "id": "mod_depth",
+          "value": 0.18
+        },
+        {
+          "id": "diffusion",
+          "value": 0.83
+        },
+        {
+          "id": "damping",
+          "value": 0.2647059
+        },
+        {
+          "id": "hpf",
+          "value": 0.16
+        },
+        {
+          "id": "gravity",
+          "value": 0.4055556
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

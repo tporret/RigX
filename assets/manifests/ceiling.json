@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.ceiling",
+  "match": [
+    "rigx.native.ceiling"
+  ],
+  "display_name": "Ceiling",
+  "category": "Dynamics",
+  "theme": "ceiling",
+  "controls": [
+    {
+      "param_id": "input",
+      "param_index": 0,
+      "label": "Input",
+      "type": "knob",
+      "unit": "dB",
+      "format": "plugin"
+    },
+    {
+      "param_id": "ceiling",
+      "param_index": 1,
+      "label": "Ceiling",
+      "type": "knob",
+      "unit": "dBTP",
+      "format": "plugin"
+    },
+    {
+      "param_id": "release",
+      "param_index": 2,
+      "label": "Release",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    }
+  ]
+}

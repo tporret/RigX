@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.nebula",
+  "match": [
+    "rigx.native.nebula"
+  ],
+  "display_name": "Nebula",
+  "category": "Delay",
+  "theme": "nebula",
+  "controls": [
+    {
+      "param_id": "mix",
+      "param_index": 0,
+      "label": "Mix",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "grain_size",
+      "param_index": 1,
+      "label": "Grain Size",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "density",
+      "param_index": 2,
+      "label": "Density",
+      "type": "knob",
+      "unit": "voices",
+      "format": "plugin"
+    },
+    {
+      "param_id": "pitch",
+      "param_index": 3,
+      "label": "Pitch",
+      "type": "knob",
+      "unit": "st",
+      "format": "plugin"
+    },
+    {
+      "param_id": "jitter",
+      "param_index": 4,
+      "label": "Jitter",
+      "type": "knob",
+      "unit": "st",
+      "format": "plugin"
+    },
+    {
+      "param_id": "direction",
+      "param_index": 5,
+      "label": "Direction",
+      "type": "selector",
+      "unit": "",
+      "format": "plugin"
+    },
+    {
+      "param_id": "position",
+      "param_index": 6,
+      "label": "Position",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "spray",
+      "param_index": 7,
+      "label": "Spray",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "pan_spread",
+      "param_index": 8,
+      "label": "Pan Spread",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "window",
+      "param_index": 9,
+      "label": "Window",
+      "type": "selector",
+      "unit": "",
+      "format": "plugin"
+    },
+    {
+      "param_id": "feedback",
+      "param_index": 10,
+      "label": "Feedback",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "freeze",
+      "param_index": 11,
+      "label": "Freeze",
+      "type": "toggle",
+      "unit": "",
+      "format": "onOff"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.aidax",
+  "match": ["AIDA-X", "http://aidadsp.cc/plugins/aidadsp-bundle/rt-neural-loader"],
+  "display_name": "AIDA-X",
+  "theme": "pedal_green",
+  "category": "Amp",
+  "controls": [
+    {"param_id":"PREGAIN","param_index":3,"label":"Input","type":"knob","unit":"dB"},
+    {"param_id":"MASTER","param_index":17,"label":"Output","type":"knob","unit":"dB"},
+    {"param_id":"CABSIMBYPASS","param_index":18,"label":"CABSIMBYPASS","type":"toggle","format":"onOff"}
+  ]
+}

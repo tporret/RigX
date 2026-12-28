@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.dragonfly_room",
+  "match": ["Dragonfly Room Reverb"],
+  "display_name": "Dragonfly Room Reverb",
+  "theme": "reverb_slate",
+  "category": "Reverb",
+  "controls": [
+    {"param_id":"2","label":"Dry Level","type":"knob"},
+    {"param_id":"3","label":"Early Level","type":"knob"},
+    {"param_id":"5","label":"Late Level","type":"knob"},
+    {"param_id":"6","label":"Size","type":"knob"},
+    {"param_id":"7","label":"Width","type":"knob"},
+    {"param_id":"8","label":"Predelay","type":"knob"},
+    {"param_id":"9","label":"Decay","type":"knob"}
+  ]
+}

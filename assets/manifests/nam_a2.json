@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.nam_a2",
+  "display_name": "NAM A2",
+  "match": ["NeuralAmpModeler", "Neural Amp Modeler"],
+  "theme": "amp_tolex",
+  "category": "Amp",
+  "controls": [
+    {"param_id":"0","param_index":1,"label":"Input","type":"knob","unit":"dB"},
+    {"param_id":"2","param_index":3,"label":"Bass","type":"knob"},
+    {"param_id":"3","param_index":4,"label":"Middle","type":"knob"},
+    {"param_id":"4","param_index":5,"label":"Treble","type":"knob"},
+    {"param_id":"5","param_index":6,"label":"Output","type":"knob","unit":"dB"}
+  ]
+}

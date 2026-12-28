@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.curated.dragonfly_early",
+  "match": ["Dragonfly Early Reflections"],
+  "display_name": "Dragonfly Early Reflections",
+  "theme": "reverb_slate",
+  "category": "Reverb",
+  "controls": [
+    {"param_id":"2","label":"Dry Level","type":"knob"},
+    {"param_id":"3","label":"Wet Level","type":"knob"},
+    {"param_id":"4","label":"Program","type":"selector"},
+    {"param_id":"5","label":"Size","type":"knob"},
+    {"param_id":"6","label":"Width","type":"knob"},
+    {"param_id":"7","label":"Low Cut","type":"knob"},
+    {"param_id":"8","label":"High Cut","type":"knob"}
+  ]
+}

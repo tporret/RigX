@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.flux",
+  "match": [
+    "rigx.native.flux"
+  ],
+  "display_name": "Flux",
+  "category": "Mod",
+  "theme": "flux",
+  "controls": [
+    {
+      "param_id": "mode",
+      "param_index": 0,
+      "label": "Mode",
+      "type": "selector",
+      "unit": "",
+      "format": "plugin"
+    },
+    {
+      "param_id": "cutoff",
+      "param_index": 1,
+      "label": "Cutoff",
+      "type": "knob",
+      "unit": "Hz",
+      "format": "plugin"
+    },
+    {
+      "param_id": "resonance",
+      "param_index": 2,
+      "label": "Resonance",
+      "type": "knob",
+      "unit": "Q",
+      "format": "plugin"
+    },
+    {
+      "param_id": "drive_type",
+      "param_index": 3,
+      "label": "Drive Type",
+      "type": "selector",
+      "unit": "",
+      "format": "plugin"
+    },
+    {
+      "param_id": "drive",
+      "param_index": 4,
+      "label": "Drive",
+      "type": "knob",
+      "unit": "dB",
+      "format": "plugin"
+    },
+    {
+      "param_id": "envelope",
+      "param_index": 5,
+      "label": "Envelope",
+      "type": "knob",
+      "unit": "oct",
+      "format": "plugin"
+    },
+    {
+      "param_id": "attack",
+      "param_index": 6,
+      "label": "Attack",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "release",
+      "param_index": 7,
+      "label": "Release",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "rate",
+      "param_index": 8,
+      "label": "Rate",
+      "type": "knob",
+      "unit": "Hz",
+      "format": "plugin"
+    },
+    {
+      "param_id": "depth",
+      "param_index": 9,
+      "label": "Depth",
+      "type": "knob",
+      "unit": "oct",
+      "format": "plugin"
+    },
+    {
+      "param_id": "expression",
+      "param_index": 10,
+      "label": "Expression",
+      "type": "knob",
+      "unit": "oct",
+      "format": "plugin"
+    },
+    {
+      "param_id": "mix",
+      "param_index": 11,
+      "label": "Mix",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    }
+  ]
+}

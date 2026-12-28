@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.ambientFdnVerb",
+  "match": [
+    "rigx.native.ambientFdnVerb"
+  ],
+  "display_name": "Ambient FDN Verb",
+  "category": "Reverb",
+  "theme": "reverb_slate",
+  "controls": [
+    {
+      "param_id": "mix",
+      "param_index": 0,
+      "label": "Mix",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "pre_delay",
+      "param_index": 1,
+      "label": "Pre-Delay",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "decay",
+      "param_index": 2,
+      "label": "Decay",
+      "type": "knob",
+      "unit": "s",
+      "format": "plugin"
+    },
+    {
+      "param_id": "freeze",
+      "param_index": 3,
+      "label": "Freeze",
+      "type": "toggle",
+      "unit": "",
+      "format": "onOff"
+    },
+    {
+      "param_id": "mod_rate",
+      "param_index": 4,
+      "label": "Mod Rate",
+      "type": "knob",
+      "unit": "Hz",
+      "format": "plugin"
+    },
+    {
+      "param_id": "mod_depth",
+      "param_index": 5,
+      "label": "Mod Depth",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "diffusion",
+      "param_index": 6,
+      "label": "Diffusion",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "damping",
+      "param_index": 7,
+      "label": "Damping",
+      "type": "knob",
+      "unit": "Hz",
+      "format": "plugin"
+    },
+    {
+      "param_id": "hpf",
+      "param_index": 8,
+      "label": "HPF",
+      "type": "knob",
+      "unit": "Hz",
+      "format": "plugin"
+    },
+    {
+      "param_id": "gravity",
+      "param_index": 9,
+      "label": "Gravity",
+      "type": "knob",
+      "unit": "x",
+      "format": "plugin"
+    }
+  ]
+}

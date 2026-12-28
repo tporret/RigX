@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "rigx.native.crystalsReverseDelay",
+  "match": [
+    "rigx.native.crystalsReverseDelay"
+  ],
+  "display_name": "Crystals Reverse Delay",
+  "category": "Delay",
+  "theme": "reverb_slate",
+  "controls": [
+    {
+      "param_id": "mix",
+      "param_index": 0,
+      "label": "Mix",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "grain_size",
+      "param_index": 1,
+      "label": "Grain Size",
+      "type": "knob",
+      "unit": "ms",
+      "format": "plugin"
+    },
+    {
+      "param_id": "pitch_a",
+      "param_index": 2,
+      "label": "Pitch A",
+      "type": "knob",
+      "unit": "st",
+      "format": "plugin"
+    },
+    {
+      "param_id": "pitch_b",
+      "param_index": 3,
+      "label": "Pitch B",
+      "type": "knob",
+      "unit": "st",
+      "format": "plugin"
+    },
+    {
+      "param_id": "feedback",
+      "param_index": 4,
+      "label": "Feedback",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "stereo_spread",
+      "param_index": 5,
+      "label": "Stereo Spread",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "diffusion",
+      "param_index": 6,
+      "label": "Diffusion",
+      "type": "knob",
+      "unit": "%",
+      "format": "plugin"
+    },
+    {
+      "param_id": "lpf",
+      "param_index": 7,
+      "label": "LPF",
+      "type": "knob",
+      "unit": "Hz",
+      "format": "plugin"
+    }
+  ]
+}

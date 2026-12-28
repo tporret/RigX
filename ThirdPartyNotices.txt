@@ -1,0 +1,25 @@
+RigX v0.1.0 - third-party notices
+RigX source and build instructions: https://github.com/tporret/RigX/tree/v0.1.0
+RigX is distributed under AGPL-3.0. See LICENSE. No warranty.
+
+JUCE 8.0.6 (AGPL-3.0), Raw Material Software Limited and JUCE contributors
+https://github.com/juce-framework/JUCE/tree/51a8a6d7aeae7326956d747737ccf1575e61e209
+See JUCE-LICENSE.md and the accompanying component notices in the ZIP.
+Includes VST3 SDK and ASIO headers from Steinberg under the GPLv3 option.
+ASIO headers are in external/asio. GPL-3.0.txt contains GPLv3.
+Includes LV2 libraries, FLAC, Ogg Vorbis, zlib, libpng, HarfBuzz and SheenBidi.
+This software is based in part on the work of the Independent JPEG Group.
+
+NeuralAmpModelerCore (MIT)
+https://github.com/sdatkinson/NeuralAmpModelerCore/tree/c52bc01c510fefeb466b674a6f4441719f690177
+Eigen (unmodified headers, primarily MPL-2.0)
+https://gitlab.com/libeigen/eigen/-/tree/bc3b39870ecb690a623a3f49149a358b95c5781d
+JSON for Modern C++ 3.12.0 (MIT)
+https://github.com/nlohmann/json/tree/v3.12.0
+RTNeural (BSD-3-Clause)
+https://github.com/jatinchowdhury18/RTNeural/tree/197ff7c8bc7cef91b465c80c847f1aad475db901
+CLAP headers (MIT)
+https://github.com/free-audio/clap/tree/e0657772aac32bb40ab383d9bc2e342ee77aab6a
+
+The ZIP contains the dependency license texts under Licenses.
+Third-party plugins and NAM model files are not distributed with RigX.
