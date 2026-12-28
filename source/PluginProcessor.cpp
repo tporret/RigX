@@ -94,6 +94,9 @@ void RigXAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         return;
     if (buffer.getMagnitude(0, n) >= 1.0f)
         inputClip.store(true);
+    const int mode = graph.inputMode.load();
+    if (mode == 1 || mode == 2)
+        buffer.copyFrom(2 - mode, 0, buffer, mode - 1, 0, n);
     tuner.capture(buffer.getReadPointer(0),buffer.getReadPointer(1),n);
     graph.processBlock(buffer, midi);
     tuner.monitor(buffer.getWritePointer(0),buffer.getWritePointer(1),n);

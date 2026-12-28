@@ -85,6 +85,8 @@ public:
     juce::MidiBuffer emptyMidi;
     PreAmpLooper looper;
     JamEngine jam;
+    // 0 preserves stereo, 1 and 2 copy the selected channel to both sides.
+    std::atomic<int> inputMode { 0 };
     InputCheck inputCheck;
     std::function<void()> masterLatencyChanged;
     bool masterEnabled() const noexcept { return masterOn.load(); }

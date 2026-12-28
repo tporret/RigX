@@ -1,5 +1,6 @@
 #pragma once
 #include "PreAmpLooper.h"
+#include "JamCatalog.h"
 
 namespace rigx
 {
@@ -29,15 +30,16 @@ class JamEngine
 {
 public:
     enum Setting { Bpm, Meter, CountIn, Key, Scale, Tuning, Style, Energy, Complexity, Volume,
-                   Room, Intervals, Position, ChordView, Progression, Voicing, Count };
+                   Room, Intervals, Position, ChordView, Progression, Voicing, Targets, Count };
     struct Spec { const char* id; int initial, min, max; };
     static constexpr Spec specs[Count] {
         {"bpm",110,30,300},{"meter",0,0,3},{"countIn",0,0,1},{"key",9,0,11},
         {"scale",0,0,6},{"tuning",0,0,3},{"genre",0,0,5},{"energy",45,0,100},
         {"complexity",30,0,100},{"volume",60,0,100},{"room",12,0,100},
         {"intervals",0,0,1},{"position",0,0,5},
-        {"chordView",0,0,1},{"progression",0,0,7},{"voicing",0,0,2} };
+        {"chordView",0,0,1},{"progression",0,0,int(std::size(jamchords::songs))-1},{"voicing",0,0,6},{"targets",0,0,1} };
     std::array<std::atomic<int>,Count> settings {};
+    std::array<std::atomic<int>,jamchords::capacity> chart {};
     std::atomic<uint64_t> pattern {0};
     std::atomic<bool> playing {false}, counting {false};
     std::atomic<int> step {-1};

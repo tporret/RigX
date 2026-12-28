@@ -1,3 +1,4 @@
+#include "ui/RigTemplates.h"
 #include "PluginProcessor.h"
 #include "StereoSTFT.h"
 #include "ui/MainComponent.h"
@@ -86,6 +87,41 @@ int faceplateTest()
     }
     for(auto& fx:rigx::nativeEffects) if(!ui::finishFor(fx.type)) return 6;
     return save(sheet,"Collection") && save(editor.createComponentSnapshot(editor.getLocalBounds()),"Editor") ? 0:7;
+}
+
+int newRigTest()
+{
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,64);
+    auto& graph=processor.getGraphEngine();
+    if (graph.selectBuiltIn(0,BuiltInType::gate).failed()) return 1;
+    RigXAudioProcessorEditor editor(processor);
+    editor.setSize(1000,600);
+    auto* button=findWidget<juce::TextButton>(editor,"Create New Rig");
+    if (!button || button->getWidth()<40) return 2;
+    editor.createRig(1);
+    auto* undo=findWidget<juce::TextButton>(editor,"Undo");
+    auto* redo=findWidget<juce::TextButton>(editor,"Redo");
+    if (!undo || !redo || graph.routing().layout!=rigx::RoutingPlan::serial) return 3;
+    undo->onClick();
+    if (graph.getSlot(0)->type!=BuiltInType::gate || graph.inputMode!=0) return 4;
+    redo->onClick();
+    if (graph.inputMode!=1 || graph.routing().count!=12) return 5;
+    for (auto& slot:graph.getSlots()) if (slot.occupied) return 6;
+    juce::TemporaryFile file(".rigx");
+    if (rigx::RigSerializer::save(file.getFile(),graph).failed()) return 7;
+    for (int mode : {2,0,1})
+    {
+        if (mode==1) { if (editor.loadPreset(file.getFile()).failed()) return 8; }
+        else editor.createRig(mode);
+        juce::AudioBuffer<float> audio(2,64);
+        juce::MidiBuffer midi;
+        for (int i=0;i<64;++i) {audio.setSample(0,i,.25f); audio.setSample(1,i,-.5f);}
+        processor.processBlock(audio,midi);
+        if (audio.getSample(0,63)!=(mode==2?-.5f:.25f)
+            || audio.getSample(1,63)!=(mode==1?.25f:-.5f)) return 9+mode;
+    }
+    return checkEditorImage(editor)?0:12;
 }
 
 int editorTest()
@@ -1232,6 +1268,65 @@ bool writeImpulse(const juce::File& file, float amplitude)
     return writer->writeFromAudioSampleBuffer(impulse, 0, 32);
 }
 
+int templatesTest()
+{
+    namespace t = rigx::templates;
+    using rigx::RigSerializer;
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,64);
+    auto& g=processor.getGraphEngine();
+    RigXAudioProcessorEditor editor(processor);
+    g.inputMode=1;
+    for (int kind=t::empty; kind<=t::bass; ++kind)
+    {
+        editor.createRig(kind);
+        const int layout=kind==t::empty ? 1 : kind==t::wetDryWet || kind==t::parallel ? 3 : 2;
+        if (g.routing().layout!=layout || g.inputMode!=1) return 10+kind;
+        if (layout==1) continue;
+        auto& p=g.paths;
+        const auto slot=[&](int branch){return g.routing().sections[size_t(branch+1)].start;};
+        if (kind==t::wide || kind==t::centre)
+        {
+            const bool wide=kind==t::wide;
+            if (!p[0].mono || !p[1].mono || p[0].pan!=(wide?-1.f:0.f)
+                || p[1].pan!=(wide?1.f:0.f) || p[1].blend!=(wide?1.f:.5f)) return 20+kind;
+        }
+        else if (kind==t::bass)
+        {
+            if (g.split.mode!=rigx::SplitMode::crossover || std::abs(g.split.frequencyHz-180.f)>.1f
+                || p[0].blend!=1.f || p[1].blend!=1.f) return 30;
+        }
+        else
+        {
+            auto verb=slot(layout==2?0:2);
+            if (g.getSlot(verb)->type!=BuiltInType::ambientFdnVerb) return 40+kind;
+            bool wet=false;
+            for (const auto& c:RigSerializer::bindings(g,verb,BuiltInType::ambientFdnVerb,nullptr))
+                if (c.id=="mix") wet=c.read()==1.f;
+            if (!wet) return 50+kind;
+            if (layout==3)
+            {
+                auto delay=slot(kind==t::parallel?1:0);
+                if (g.getSlot(delay)->type!=BuiltInType::bucketDelay || g.effects[delay].bucketDelay.mix!=1.f
+                    || p[2].pan!=(kind==t::parallel?0.f:1.f)) return 60+kind;
+            }
+        }
+    }
+    juce::TemporaryFile a(".wav"), b(".wav"), model(".nam"), modelB(".nam"), preset(".rigx");
+    if (!writeImpulse(a.getFile(),.5f) || !writeImpulse(b.getFile(),.25f)) return 71;
+    editor.createRig(t::acoustic,a.getFile(),b.getFile());
+    if (g.getSlot(0)->type!=BuiltInType::dualIR || g.getSlot(0)->fileB!=b.getFile()) return 72;
+    if (!model.getFile().replaceWithText(linearNam) || !modelB.getFile().replaceWithText(linearNam)) return 73;
+    juce::var amps;
+    if (t::make(t::wide,1,amps,model.getFile(),modelB.getFile()).failed()
+        || RigSerializer::restore(amps,g,true).failed()) return 74;
+    if (g.getSlot(3)->type!=BuiltInType::nam || g.getSlot(6)->fileA!=modelB.getFile()) return 75;
+    if (RigSerializer::save(preset.getFile(),g).failed()) return 76;
+    g.paths[0].pan=0;
+    if (editor.loadPreset(preset.getFile()).failed() || g.paths[0].pan!=-1.f) return 77;
+    return 0;
+}
+
 int cabinetTest()
 {
     juce::TemporaryFile a(".wav"), b(".wav");
@@ -2152,6 +2247,8 @@ int main(int argc, char** argv)
         return conversionTest();
     if (argc == 2 && std::string_view(argv[1]) == "--editor")
         return editorTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--templates") return templatesTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--new-rig") return newRigTest();
     if (argc == 2 && std::string_view(argv[1]) == "--manifest")
         return manifestTest();
     if (argc == 3 && std::string_view(argv[1]) == "--host")

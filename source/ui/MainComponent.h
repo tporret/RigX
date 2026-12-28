@@ -14,6 +14,7 @@ class RigXAudioProcessorEditor final : public juce::AudioProcessorEditor,
 public:
     explicit RigXAudioProcessorEditor(RigXAudioProcessor&);
     ~RigXAudioProcessorEditor() override;
+    void createRig(int mode, juce::File a = {}, juce::File b = {});
     juce::Result loadPreset(const juce::File&);
     void beginHostRecall() { drawer.detach(); }
     void endHostRecall(juce::Result);
@@ -31,6 +32,17 @@ private:
     void remember(juce::var);
     void travel(bool);
     void chooseFile(bool);
+    void newRigMenu();
+    void pickPair(int kind, juce::File first = {});
+    void confirmReplace(std::function<void()>);
+    void saveMenu();
+    void saveTo(juce::File);
+    void markClean(juce::File);
+    void storeDocument(juce::var&);
+    juce::String fingerprint();
+    juce::File currentFile;
+    juce::String baseline, activeTitle;
+    int checkTicks = 0;
     void finish(juce::Result);
     void message(juce::String);
     RigXAudioProcessor& engine;
@@ -49,6 +61,7 @@ private:
     juce::TextButton masterLimit{"Master limit off"};
     juce::TextButton rigTab{"Rig"},jamTab{"Jam"};
     juce::ComboBox presets;
+    juce::TextButton newRig { "+ New" };
     juce::TextButton load { "Load" }, save { "Save" }, undo { "Undo" }, redo { "Redo" },
                      ab { "Snap A" }, browse { "Library" };
     juce::Label status;

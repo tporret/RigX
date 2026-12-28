@@ -76,6 +76,7 @@ int stepAt(double fraction,int meter,int style)
 JamEngine::JamEngine()
 {
     for (int i=0;i<Count;++i) settings[i]=specs[i].initial;
+    for (auto& b:chart) b=0;
     selectStyle(0);
 }
 
@@ -103,6 +104,9 @@ juce::var JamEngine::snapshot() const
     const auto mask=pattern.load();
     for (int i=0;i<4;++i) lanes.add(int((mask>>(16*i))&65535));
     data->setProperty("pattern",lanes);
+    juce::Array<juce::var> bars;
+    for (auto& b:chart) if (int x=b.load()) bars.add(x);
+    if (!bars.isEmpty()) data->setProperty("chart",bars);
     return juce::var(data);
 }
 
@@ -116,6 +120,12 @@ bool JamEngine::valid(const juce::var& v)
         const auto& n=v[s.id];
         if (!n.isInt() || int(n)<s.min || int(n)>s.max) return false;
     }
+    if (v.getDynamicObject()->hasProperty("chart"))
+    {
+        auto* bars=v["chart"].getArray();
+        if (!bars || bars->isEmpty() || bars->size()>jamchords::capacity) return false;
+        for (auto& b:*bars) if (!b.isInt() || !jamchords::Bar::valid(int(b))) return false;
+    }
     auto* lanes=v["pattern"].getArray();
     if (!lanes || lanes->size()!=4) return false;
     for (auto& n:*lanes) if (!n.isInt() || int(n)<0 || int(n)>65535) return false;
@@ -128,6 +138,9 @@ void JamEngine::restore(const juce::var& v)
     uint64_t mask=0;
     for (int i=0;i<4;++i) mask |= uint64_t(int(v["pattern"][i]))<<(16*i);
     for (int i=0;i<Count;++i) settings[i]=int(v.getProperty(specs[i].id,specs[i].initial));
+    auto* bars=v["chart"].getArray();
+    int index=0;
+    for (auto& b:chart) { b=bars && index<bars->size()?int((*bars)[index]):0; ++index; }
     pattern=mask;
 }
 

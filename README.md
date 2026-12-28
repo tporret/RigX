@@ -2,7 +2,7 @@
 
 RigX is a Windows guitar rig, effects host and practice tool. Run the standalone app with an audio interface or load RigX as a VST3 effect in a DAW.
 
-[Download RigX v0.1.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.1.0/RigX-v0.1.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.1.0)
+[Download RigX v0.2.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.2.0/RigX-v0.2.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.2.0)
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
@@ -14,6 +14,24 @@ The 15 factory presets require six **separate** NAM downloads. Follow the [captu
 2. Open **Rig**, select an empty slot and choose a block from **Library**. Start with Serial for a single chain. Choose parallel paths, cascaded splits or Nested Dual to blend multiple tones. RigX compensates for reported processing latency across branches.
 3. Choose **NAM Capture Loader** to open a `.nam` file directly. No separate NAM plugin is required. **AIDA-X Loader** loads compatible models. Add **Dual-IR Cabinet** after an amp-only capture to blend two cabinet impulse responses.
 4. Select a block to edit its faceplate. Use **Open Native UI** for hosted effects that provide an editor. Use **Save** to store your rig as a `.rigx` preset.
+
+## New rigs and routing templates
+
+Choose **+ New** next to Load and Save. **Empty Serial** opens 12 empty slots and keeps your input selection. **Mono left (1)** or **Mono right (2)** copies one input to both sides before processing. **Stereo** preserves both input channels. All three start a fresh serial chain. Use **Change input only** to keep your current effects.
+
+Routing templates keep your current input. For a guitar connected to input 1, select Mono left first. Select **Split** or **Mix** in the chain to adjust the result.
+
+| Template | Starting signal path |
+| --- | --- |
+| Dual Amp — Hard Left / Right | Full-range mono paths, A hard left and B hard right at full blend. Choose empty paths or select two NAM files in A/B order. |
+| Dual Amp — Center Blend | Same amp choices with both paths centered at 50% blend each. |
+| Wet / Dry | A carries fully wet Afterglow at 25% blend. B carries dry guitar at 75%. |
+| Wet / Dry / Wet | Patina left and Afterglow right at 25% each, dry guitar centered at 75%. |
+| Parallel Effects | Dry A at 75%, fully wet Patina B and Afterglow C at 25% each. All three are centered. |
+| Bass — Crossover Split | Linkwitz-Riley crossover at 180 Hz. A carries lows and B carries highs, both at full blend. |
+| Acoustic — Dual IR | Choose two WAV impulse responses for a single Baffle block in a serial chain. |
+
+**Save \*** marks unsaved rig settings. Click **Save** to update the current personal file or choose **Save As** to write a separate copy. New and factory rigs need a personal filename. Undo and Redo can switch back across a rig replacement, but recorded loop audio cannot be recovered this way. Save your settings before closing the editor.
 
 ## Factory presets
 
@@ -137,6 +155,8 @@ The DAW exposes 72 controls per slot across the nine effects described above. Au
 ## Loop and jam
 
 Add one **Pre-Amp Looper** in PRE or Serial. It records the dry stereo input, so you can change the downstream amp and cabinet while a phrase plays. Each of four tracks holds up to 60 seconds and supports overdub, last-pass undo/redo, play/pause, mute, solo, level and clear. Dry Monitor and Loop Mix balance live and recorded sound.
+
+In **Jam > Chords**, choose from 15 progressions and seven voicings. Select a card and choose a suggested chord with **Insert after** or **Swap current**. Charts hold up to 16 bars. **Reset** restores the original progression. Switch to **Scales** and enable **Targets** to highlight chord tones. Save the rig to recall your chart.
 
 Switch to **Jam** to control the same looper, practice over synthesized drums and explore the 0–24 fretboard. The drums feed the master after the guitar effects. They keep playing when you return to Rig. Press **Stop** in Jam to silence them.
 

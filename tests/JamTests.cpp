@@ -216,6 +216,12 @@ int editor()
     CHECK(key);
     key->setSelectedItemIndex(2,juce::sendNotificationSync);
     CHECK(g.jam.settings[J::Key]==2);
+    CHECK(click(*view,"CHORDS"));
+    CHECK(click(*view,"Next chord 1"));
+    CHECK(g.jam.chart[1]==jamchords::IV && g.jam.chart[4]==jamchords::IV);
+    CHECK(click(ui,"Undo") && !g.jam.chart[0]);
+    CHECK(click(ui,"Redo") && g.jam.chart[1]==jamchords::IV);
+    CHECK(click(*view,"SCALES"));
     juce::TemporaryFile folder;
     CHECK(folder.getFile().createDirectory().wasOk());
     auto file=folder.getFile().getChildFile("D Minor Practice.rigx");
@@ -226,10 +232,15 @@ int editor()
     } cleanup{file};
     CHECK(RigSerializer::save(file,g).wasOk());
     const auto data=juce::JSON::parse(file);
+    for (auto& bar:g.jam.chart) bar=0;
     g.jam.selectStyle(5);
     g.jam.settings[J::Key]=0;
     CHECK(ui.loadPreset(file).wasOk());
     CHECK(g.jam.settings[J::Key]==2 && g.jam.pattern==mask && g.jam.settings[J::Style]==0);
+    CHECK(g.jam.chart[1]==jamchords::IV && g.jam.chart[4]==jamchords::IV);
+    auto invalid=data.clone();
+    invalid["jam"].getDynamicObject()->setProperty("chart",juce::var(42));
+    CHECK(!J::valid(invalid["jam"]));
     auto bad=data.clone();
     bad["jam"].getDynamicObject()->setProperty("scale",88);
     CHECK(RigSerializer::restore(bad,g).failed());

@@ -334,6 +334,7 @@ juce::var RigSerializer::snapshot(GraphEngine& graph)
     root.getDynamicObject()->setProperty("schemaVersion", 3);
     root.getDynamicObject()->setProperty("midi",graph.midiLearn.snapshot());
     root.getDynamicObject()->setProperty("jam",graph.jam.snapshot());
+    root.getDynamicObject()->setProperty("inputMode",graph.inputMode.load());
     root.getDynamicObject()->setProperty("masterCeiling",graph.masterEnabled());
     writePlan(*root.getDynamicObject(), graph.routing());
     juce::var routing(new juce::DynamicObject());
@@ -426,6 +427,9 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
     RoutingPlan plan;
     const bool legacy = int(data["schemaVersion"]) == 2;
     if(data.hasProperty("midi") && !MidiLearnEngine::valid(data["midi"])) return juce::Result::fail("Invalid MIDI mappings");
+    const auto inputMode = data.getProperty("inputMode", 0);
+    if (!inputMode.isInt() || int(inputMode)<0 || int(inputMode)>2)
+        return juce::Result::fail("Invalid input mode.");
     if (data.hasProperty("masterCeiling") && !data["masterCeiling"].isBool())
         return juce::Result::fail("Invalid master limiter setting");
     if (data.hasProperty("jam") && !JamEngine::valid(data["jam"]))
@@ -668,6 +672,7 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
         if(p.type==BuiltInType::nam) graph.models[i].profileId=item["interfaceProfile"].toString();
         graph.setSlotBypassed(i, bool(item["bypassed"]));
     }
+    graph.inputMode = int(inputMode);
     graph.midiLearn.restore(data["midi"]);
     if(data.hasProperty("sideB")) {
         graph.midiLearn.sideB=bool(data["sideB"]);

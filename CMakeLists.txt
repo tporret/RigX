@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(RigX VERSION 0.1.0 LANGUAGES CXX)
+project(RigX VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,6 +27,8 @@ else()
             "with -DJUCE_DIR=<JUCE CMake package directory>.")
     endif()
 endif()
+
+set_source_files_properties(source/core/ClapHost.cpp PROPERTIES COMPILE_DEFINITIONS RIGX_VERSION_STRING="${PROJECT_VERSION}")
 
 include(FetchContent)
 FetchContent_Declare(namcore
@@ -243,6 +245,8 @@ if (RIGX_BUILD_TESTS)
     add_test(NAME RigXModelSwap COMMAND RigXTests --model-swap)
     add_test(NAME RigXManifest COMMAND RigXTests --manifest)
     add_test(NAME RigXEditor COMMAND RigXTests --editor)
+    add_test(NAME RigXTemplates COMMAND RigXTests --templates)
+    add_test(NAME RigXNewRig COMMAND RigXTests --new-rig)
     add_test(NAME RigXPluginState COMMAND RigXTests --plugin-state)
     add_test(NAME RigXNAMConversion COMMAND RigXTests --nam-conversion)
     foreach(format VST3 LV2 CLAP)

@@ -1,57 +1,21 @@
 #pragma once
-#include <array>
-#include <algorithm>
-
+#include "../core/JamCatalog.h"
+#include <bit>
 namespace jamchords
 {
-struct Song
-{
-    const char* style;
-    int length;
-    int degrees[12];
-};
-inline constexpr Song songs[] {
-    {"Pop/Rock",4,{1,5,6,4}}, {"Classic Rock",3,{1,4,5}},
-    {"Alt/Ballad",4,{6,4,1,5}}, {"12-Bar Blues",12,{1,1,1,1,4,4,1,1,5,4,1,5}},
-    {"Jazz",3,{2,5,1}}, {"50s / Standard",4,{1,6,2,5}},
-    {"Hard Rock / Modal",4,{1,7,6,7}}, {"Minor Anthem",4,{1,6,3,7}}
-};
-enum Quality { major, minor, dominant, diminished };
-struct Chord { int root; Quality quality; const char* roman; };
-
-inline Chord chord(int song,int bar,int key,bool minorKey)
-{
-    const int d=songs[song].degrees[bar%songs[song].length]-1;
-    constexpr int offsets[][7]={{0,2,4,5,7,9,11},{0,2,3,5,7,8,10}};
-    constexpr const char* numerals[][7]={{"I","ii","iii","IV","V","vi","vii dim"},
-        {"i","ii dim","bIII","iv","v","bVI","bVII"}};
-    const bool m=song>=6 || (minorKey && song!=3);
-    const int root=(key+offsets[m][d])%12;
-    if (song==3) return {root,dominant,d==0?"I7":d==3?"IV7":"V7"};
-    if (m && d==4 && (song==4 || song==5)) return {root,major,"V"};
-    const auto roman=numerals[m][d];
-    if (d==(m?1:6)) return {root,diminished,roman};
-    const bool minorChord=m ? (d==0 || d==3 || d==4) : (d==1 || d==2 || d==5);
-    return {root,minorChord?minor:major,roman};
-}
-
 // Low E to high E. Repeated finger numbers indicate a barre.
 struct Shape { std::array<int,6> fret,finger; };
-inline Shape shape(Chord c,int voice,bool drop)
+inline Shape shape(const Chord& c,int voice,int tuning)
 {
     const int r=c.root;
+    constexpr int strings[][6]={{4,9,2,7,11,4},{2,9,2,7,11,4},{3,8,1,6,10,3},{2,9,2,7,9,2}};
+    auto open=strings[tuning];
     if (voice==2)
     {
-        const int f=(r+12-(drop?2:4))%12;
-        const int top=f+(drop?0:2);
-        return {{f,top,top,-1,-1,-1},{f?1:0,drop?(f?1:0):3,drop?(f?1:0):4,0,0,0}};
+        int f=(r+12-open[0])%12, top=f+(open[0]==2?0:2);
+        return {{f,top,top,-1,-1,-1},{f?1:0,top==f?(f?1:0):3,top==f?(f?1:0):4,0,0,0}};
     }
-    if (c.quality==diminished)
-    {
-        int f=(r+3)%12;
-        return {{-1,f,f+1,f+2,f+1,-1},{0,f?1:0,2,4,3,0}};
-    }
-    if (!voice)
+    if (!voice && !tuning && c.bass<0)
     {
         switch (r+12*c.quality)
         {
@@ -65,12 +29,74 @@ inline Shape shape(Chord c,int voice,bool drop)
             case 35:return {{-1,2,1,2,0,2},{0,2,1,3,0,4}};
         }
     }
-    const int e=(r+8)%12,a=(r+3)%12;
-    const bool low=voice ? (e && (!a || e<a)) : e<a;
-    const int f=low?e:a, b=f?1:0;
-    const bool m=c.quality==minor, sev=c.quality==dominant;
-    if (low) return {{f,f+2,sev?f:f+2,m?f:f+1,f,f},{b,3,sev?b:4,m?b:2,b,b}};
-    if (m) return {{-1,f,f+2,f+2,f+1,f},{0,b,3,4,2,b}};
-    return {{-1,f,f+2,sev?f:f+2,f+2,f},{0,b,2,sev?b:3,4,b}};
+
+    // Movable E and A forms in standard and uniform down-tuning.
+    if ((voice==3 || voice==4) && (tuning==0 || tuning==2) && c.bass<0
+        && (c.quality==major || c.quality==minor || c.quality==dominant))
+    {
+        int f=1+(r+11-open[voice-3])%12;
+        bool m=c.quality==minor,seven=c.quality==dominant;
+        if (voice==3) return {{f,f+2,seven?f:f+2,m?f:f+1,f,f},{1,3,seven?1:4,m?1:2,1,1}};
+        if (m) return {{-1,f,f+2,f+2,f+1,f},{0,1,3,4,2,1}};
+        return {{-1,f,f+2,seven?f:f+2,f+2,f},{0,1,2,seven?1:3,4,1}};
+    }
+    // Search four-fret windows. Prefer complete chords, then the requested
+    // bass string, then more strings. Triads omit the fifth for extensions.
+    const bool triad=voice>=5;
+    int wanted=tones(c.quality);
+    if (triad && std::popcount(unsigned(wanted))>3) wanted &= ~128;
+    Shape candidate{},best{};
+    int bestScore=-10000;
+    for (int base=1;base<=(triad?14:11);++base)
+    {
+        auto visit=[&](auto&& self,int j,int mask,int count,int low)->void
+        {
+            if (j==6)
+            {
+                if (!(mask&1) || count<3) return;
+                int score=1000*std::popcount(unsigned(mask))+20*count-base;
+                if ((voice==3 && low==0) || (voice==4 && low==1)) score+=200;
+                if (score<=bestScore) return;
+                // A finger may barre across higher frets, never across an open string.
+                int finger=0;
+                for (int f=base;f<base+4;++f)
+                {
+                    int barre=0;
+                    for (int k=0;k<6;++k)
+                    {
+                        int n=candidate.fret[k];
+                        if (n<f) barre=0;
+                        if (n==f)
+                        {
+                            if (!barre) barre=++finger;
+                            candidate.finger[k]=barre;
+                        }
+                        if (n<=0) candidate.finger[k]=0;
+                    }
+                }
+                if (finger<=4) { bestScore=score; best=candidate; }
+                return;
+            }
+            const int start=voice==5?2:1;
+            if (!triad || j<start || j>=start+3)
+            {
+                candidate.fret[j]=-1;
+                self(self,j+1,mask,count,low);
+                if (triad) return;
+            }
+            for (int f=voice==0?0:base;f<base+4;++f)
+            {
+                if (f && f<base) continue;
+                int p=(open[j]+f)%12,bit=1<<((p+12-r)%12);
+                if (!(wanted&bit) || (triad && (mask&bit))) continue;
+                if (!count && (!triad || c.bass>=0) && p!=(c.bass<0?r:c.bass)) continue;
+                candidate.fret[j]=f;
+                self(self,j+1,mask|bit,count+1,count?low:j);
+            }
+        };
+        visit(visit,0,0,0,-1);
+    }
+    if (bestScore<0 && triad) return shape(c,1,tuning);
+    return best;
 }
 }

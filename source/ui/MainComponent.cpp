@@ -1,3 +1,5 @@
+#include "RigTemplates.h"
+#include "../core/RigAssets.h"
 #include "MainComponent.h"
 
 using rigx::RigSerializer;
@@ -17,7 +19,7 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
     setLookAndFeel(&style);
     for (juce::Component* c : std::initializer_list<juce::Component*>{
              &chainScroll, &layoutMenu, &sectionMenu, &addSlot, &removeSlot, &capacity,
-             &drawer, &library, &presets, &load, &save, &undo, &redo, &ab, &browse, &status })
+             &drawer, &library, &presets, &newRig, &load, &save, &undo, &redo, &ab, &browse, &status })
         addAndMakeVisible(c);
     chainScroll.setViewedComponent(&chainView, false);
     addChildComponent(jam);
@@ -108,12 +110,16 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
     };
     addSlot.onClick = [this] { changeRouting(1); };
     removeSlot.onClick = [this] { changeRouting(-1); };
-    for (auto* button : { &load, &undo, &removeSlot })
+    for (auto* button : { &newRig, &undo, &removeSlot })
         button->setConnectedEdges(juce::Button::ConnectedOnRight);
     for (auto* button : { &save, &redo, &addSlot })
         button->setConnectedEdges(juce::Button::ConnectedOnLeft);
+    load.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    newRig.setName("Create New Rig");
+    newRig.setTooltip("New rig, routing templates or input selection");
+    newRig.onClick = [this] { newRigMenu(); };
     load.setTooltip("Load a rig file");
-    save.setTooltip("Save the current rig");
+    save.setTooltip("Save or Save As. An asterisk means unsaved changes.");
     ab.setTooltip("Swap between snapshots A and B");
     browse.setTooltip("Show or hide the library");
     addSlot.setTooltip("Add a slot to the selected section");
@@ -148,10 +154,14 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
     presets.onChange = [this]
     {
         if (presets.getSelectedId() > 0)
-            loadPreset(library.presets[presets.getSelectedItemIndex()]);
+        {
+            auto file=library.presets[presets.getSelectedItemIndex()];
+            presets.setText(activeTitle,juce::dontSendNotification);
+            confirmReplace([this,file]{ loadPreset(file); });
+        }
     };
     load.onClick = [this] { chooseFile(false); };
-    save.onClick = [this] { chooseFile(true); };
+    save.onClick = [this] { saveMenu(); };
     undo.onClick = [this] { travel(false); };
     redo.onClick = [this] { travel(true); };
     ab.setName("A/B");
@@ -229,6 +239,7 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
     setResizeLimits(1000, 600, 2400, 1400);
     setSize(1280, 720);
     finish(juce::Result::ok());
+    markClean({});
     startTimerHz(24);
 }
 
@@ -347,6 +358,7 @@ void RigXAudioProcessorEditor::endHostRecall(juce::Result result)
         
         ab.setButtonText(graph.midiLearn.sideB?"Snap B":"Snap A");
         presets.setText("Host session",juce::dontSendNotification);
+        markClean({});
         message("Session restored.");
     }
     finish(result);
@@ -371,7 +383,7 @@ void RigXAudioProcessorEditor::finish(juce::Result result)
                 break;
             }
     for (juce::Component* c : std::initializer_list<juce::Component*>{
-             &chainView, &layoutMenu, &sectionMenu, &drawer, &library, &presets, &load, &save, &ab })
+             &chainView, &layoutMenu, &sectionMenu, &drawer, &library, &presets, &newRig, &load, &save, &ab })
         c->setEnabled(! busy);
     undo.setEnabled(! busy && ! past.empty());
     redo.setEnabled(! busy && ! future.empty());
@@ -396,10 +408,23 @@ void RigXAudioProcessorEditor::travel(bool forward)
     if (source.empty())
         return;
     auto current = RigSerializer::snapshot(graph);
+    if (source.back().hasProperty("editorTitle"))
+    {
+        if (auto r = RigSerializer::capture(graph,current); r.failed()) { message(r.getErrorMessage()); return; }
+        storeDocument(current);
+    }
     drawer.detach();
     auto result = RigSerializer::restore(source.back(), graph);
     if (result.wasOk())
     {
+        if (source.back().hasProperty("editorTitle"))
+        {
+            currentFile = juce::File(source.back()["editorFile"].toString());
+            baseline = source.back()["editorBaseline"].toString();
+            presets.setText(source.back()["editorTitle"].toString(),juce::dontSendNotification);
+            activeTitle=presets.getText();
+            ab.setButtonText(graph.midiLearn.sideB ? "Snap B" : "Snap A");
+        }
         dest.push_back(current);
         source.pop_back();
         engine.updateHostDisplay(juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));
@@ -409,7 +434,9 @@ void RigXAudioProcessorEditor::travel(bool forward)
 
 juce::Result RigXAudioProcessorEditor::loadPreset(const juce::File& file)
 {
-    auto before = RigSerializer::snapshot(graph);
+    juce::var before;
+    if (auto r=RigSerializer::capture(graph,before); r.failed()) return r;
+    storeDocument(before);
     drawer.detach();
     auto data=juce::JSON::parse(file);
     if(auto* o=data.getDynamicObject()) {
@@ -422,22 +449,194 @@ juce::Result RigXAudioProcessorEditor::loadPreset(const juce::File& file)
     {
         remember(before);
         presets.setText(file.getFileNameWithoutExtension(), juce::dontSendNotification);
+        markClean(file);
         message("Loaded " + file.getFileName());
     }
     finish(result);
     return result;
 }
 
+void RigXAudioProcessorEditor::newRigMenu()
+{
+    juce::PopupMenu menu, inputs;
+    namespace t = rigx::templates;
+    menu.addSectionHeader("New rig / Serial");
+    menu.addItem(1+t::empty, t::names[t::empty]);
+    for (int i=0; i<3; ++i)
+    {
+        menu.addItem(i+1,t::names[i]);
+        inputs.addItem(i+101,t::names[i],true,graph.inputMode.load()==i);
+    }
+    menu.addSectionHeader("Routing templates");
+    for (int i=t::wide; i<=t::acoustic; ++i)
+    {
+        if (i==t::wide || i==t::centre)
+        {
+            juce::PopupMenu amps;
+            amps.addItem(i+1,"Empty amp paths");
+            amps.addItem(i+51,"Choose two NAM captures...");
+            menu.addSubMenu(t::names[i],amps);
+        }
+        else menu.addItem(i+1,t::names[i]);
+    }
+    menu.addSeparator();
+    menu.addSubMenu("Change input only", inputs);
+    juce::Component::SafePointer<RigXAudioProcessorEditor> safe(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&newRig),
+        [safe](int id)
+        {
+            if (!safe || !id || !safe->newRig.isEnabled()) return;
+            if (id >= 101)
+            {
+                if (safe->graph.inputMode.load() == id-101) return;
+                safe->remember(RigSerializer::snapshot(safe->graph));
+                safe->graph.inputMode = id-101;
+                safe->message(t::names[id-101]);
+                return;
+            }
+            if (id>50 || id==1+t::acoustic) safe->pickPair(id>50 ? id-51 : id-1);
+            else safe->confirmReplace([safe,id] { if (safe) safe->createRig(id-1); });
+        });
+}
+
+void RigXAudioProcessorEditor::pickPair(int kind, juce::File first)
+{
+    const bool ir = kind==rigx::templates::acoustic;
+    const bool second = first!=juce::File();
+    picker=std::make_unique<juce::FileChooser>(juce::String(ir?"Choose WAV impulse ":"Choose NAM amp ")+(second?"B":"A"),
+        second?first.getParentDirectory():library.folder,ir?"*.wav":"*.nam");
+    juce::Component::SafePointer<RigXAudioProcessorEditor> safe(this);
+    picker->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+        [safe,kind,first,second](const auto& chooser)
+        {
+            const auto file=chooser.getResult();
+            if (!safe || !file.existsAsFile()) return;
+            juce::MessageManager::callAsync([safe,kind,first,second,file]
+            {
+                if (!safe || !safe->newRig.isEnabled()) return;
+                if (!second) safe->pickPair(kind,file);
+                else safe->confirmReplace([safe,kind,first,file] { if (safe) safe->createRig(kind,first,file); });
+            });
+        });
+}
+
+void RigXAudioProcessorEditor::confirmReplace(std::function<void()> action)
+{
+    juce::String warning;
+    if (fingerprint()!=baseline) warning="You have unsaved changes. Cancel to save your rig first. ";
+    for (auto& channel:graph.looper.channels)
+        if (channel.state.load()!=rigx::PreAmpLooper::State::Empty)
+        {
+            warning+="Recorded loops may be lost. Undo cannot restore audio.";
+            break;
+        }
+    if (warning.isEmpty()) { action(); return; }
+    juce::Component::SafePointer<RigXAudioProcessorEditor> safe(this);
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::WarningIcon,
+        "Replace current rig?",warning,"Continue","Cancel",this,
+        juce::ModalCallbackFunction::create([safe,action](int ok)
+        {
+            if (ok && safe && safe->newRig.isEnabled()) action();
+        }));
+}
+
+void RigXAudioProcessorEditor::createRig(int mode, juce::File a, juce::File b)
+{
+    juce::var before;
+    if (auto r = RigSerializer::capture(graph,before); r.failed()) { message(r.getErrorMessage()); return; }
+    storeDocument(before);
+    juce::var data;
+    if (auto r=rigx::templates::make(mode,graph.inputMode.load(),data,a,b); r.failed())
+        return message(r.getErrorMessage());
+    auto& root = *data.getDynamicObject();
+    root.setProperty("sideB",false);
+    root.setProperty("masterCeiling",graph.masterEnabled());
+    if (globalMap.getToggleState()) root.setProperty("midi",graph.midiLearn.snapshot());
+    drawer.detach();
+    auto result = RigSerializer::restore(data,graph);
+    if (result.wasOk())
+    {
+        graph.jam.playing = false;
+        remember(before);
+        chainView.selected = 0;
+        showJam(false);
+        ab.setButtonText("Snap A");
+        presets.setText(mode>=rigx::templates::wide ? rigx::templates::names[mode] : "Untitled",juce::dontSendNotification);
+        markClean({});
+        if (mode>=rigx::templates::wide)
+        {
+            baseline.clear();
+            save.setButtonText("Save *");
+        }
+        message(juce::String("New rig / ")+rigx::templates::names[mode]);
+    }
+    finish(result);
+}
+
+juce::String RigXAudioProcessorEditor::fingerprint()
+{
+    auto state=RigSerializer::snapshot(graph);
+    state.getDynamicObject()->setProperty("sideB",graph.midiLearn.sideB);
+    state.getDynamicObject()->setProperty("alternate",graph.midiLearn.alternate);
+    return juce::String::toHexString(juce::JSON::toString(state,true).hashCode64());
+}
+
+void RigXAudioProcessorEditor::storeDocument(juce::var& state)
+{
+    auto& o=*state.getDynamicObject();
+    o.setProperty("editorTitle",presets.getText());
+    o.setProperty("editorFile",currentFile.getFullPathName());
+    o.setProperty("editorBaseline",baseline);
+}
+
+void RigXAudioProcessorEditor::markClean(juce::File file)
+{
+    activeTitle=presets.getText();
+    currentFile=file;
+    baseline=fingerprint();
+    save.setButtonText("Save");
+}
+
+void RigXAudioProcessorEditor::saveMenu()
+{
+    juce::PopupMenu menu;
+    const bool writable=currentFile.existsAsFile() && currentFile.hasWriteAccess()
+        && !currentFile.isAChildOf(rigx::rigAssets().getChildFile("starter_pack/Factory"));
+    menu.addItem(1,writable ? "Save "+currentFile.getFileName() : juce::String("Save..."));
+    menu.addItem(2,"Save As...");
+    juce::Component::SafePointer<RigXAudioProcessorEditor> safe(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&save),
+        [safe,writable](int id)
+        {
+            if (!safe || !id || safe->busy) return;
+            if (id==1 && writable) safe->saveTo(safe->currentFile);
+            else safe->chooseFile(true);
+        });
+}
+
+void RigXAudioProcessorEditor::saveTo(juce::File file)
+{
+    if (file.isAChildOf(rigx::rigAssets().getChildFile("starter_pack/Factory")))
+        return message("Choose a personal folder for your copy of this factory rig.");
+    if (auto result=RigSerializer::save(file,graph); result.failed()) return message(result.getErrorMessage());
+    library.refresh();
+    presets.setText(file.getFileNameWithoutExtension(),juce::dontSendNotification);
+    markClean(file);
+    message("Saved "+file.getFullPathName());
+}
+
 void RigXAudioProcessorEditor::chooseFile(bool writing)
 {
     using F = juce::FileBrowserComponent;
     auto start = library.folder;
+    if (writing && start.isAChildOf(rigx::rigAssets()))
+        start = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("RigX");
     if (writing && ! start.isDirectory())
     {
         if (auto r = start.createDirectory(); r.failed())
             return message(r.getErrorMessage());
     }
-    picker = std::make_unique<juce::FileChooser>(writing ? "Save rig" : "Load rig", start, "*.rigx");
+    picker = std::make_unique<juce::FileChooser>(writing ? "Save rig as" : "Load rig", start, "*.rigx");
     picker->launchAsync(F::canSelectFiles | (writing ? F::saveMode | F::warnAboutOverwriting : F::openMode),
         [this, writing](const auto& chooser)
         {
@@ -446,15 +645,22 @@ void RigXAudioProcessorEditor::chooseFile(bool writing)
                 return;
             if (! writing)
             {
-                loadPreset(file);
+                confirmReplace([this,file]{ loadPreset(file); });
                 return;
             }
-            file = file.withFileExtension("rigx");
-            if (auto result = RigSerializer::save(file, graph); result.failed())
-                return message(result.getErrorMessage());
-            library.refresh();
-            presets.setText(file.getFileNameWithoutExtension(), juce::dontSendNotification);
-            message("Saved " + file.getFullPathName());
+            const auto target=file.withFileExtension("rigx");
+            if (target!=file && target.existsAsFile())
+            {
+                juce::Component::SafePointer<RigXAudioProcessorEditor> safe(this);
+                juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::WarningIcon,
+                    "Replace rig?",target.getFullPathName(),"Replace","Cancel",this,
+                    juce::ModalCallbackFunction::create([safe,target](int ok)
+                    {
+                        if (ok && safe && !safe->busy) safe->saveTo(target);
+                    }));
+                return;
+            }
+            saveTo(target);
         });
 }
 
@@ -465,7 +671,7 @@ void RigXAudioProcessorEditor::insert(int row, std::size_t i)
     auto item = library.items[std::size_t(row)];
     if (item.tag == "Rigs")
     {
-        loadPreset(item.file);
+        confirmReplace([this,file=item.file]{ loadPreset(file); });
         return;
     }
     if (! graph.getSlot(i))
@@ -513,6 +719,11 @@ void RigXAudioProcessorEditor::insertItem(const PresetBrowser::Item& item, std::
 void RigXAudioProcessorEditor::timerCallback()
 {
     midiTick();
+    if (!busy && ++checkTicks>=24)
+    {
+        checkTicks=0;
+        save.setButtonText(fingerprint()==baseline ? "Save" : "Save *");
+    }
     input = engine.inputClip.exchange(false) ? 18 : std::max(0, input - 1);
     output = engine.outputClip.exchange(false) ? 18 : std::max(0, output - 1);
     masterLimit.setEnabled(!busy);
@@ -585,7 +796,8 @@ void RigXAudioProcessorEditor::paint(juce::Graphics& g)
     const float cpu = juce::jlimit(0.f, 1.f, engine.cpu.load());
     g.setColour(muted);
     g.setFont(ui::caps(9.5f));
-    g.drawText("CPU", m.removeFromLeft(30), juce::Justification::centredLeft, false);
+    if (m.getWidth() >= 210)
+        g.drawText("CPU", m.removeFromLeft(30), juce::Justification::centredLeft, false);
     const auto bar = m.removeFromLeft(48).withSizeKeepingCentre(48, 4).toFloat();
     g.setColour(rule);
     g.fillRoundedRectangle(bar, 2);
@@ -621,9 +833,9 @@ void RigXAudioProcessorEditor::resized()
     rigTab.setBounds(bar.removeFromLeft(40));
     jamTab.setBounds(bar.removeFromLeft(40));
     place(bar,{&tunerTab},60);
-    presets.setBounds(bar.removeFromLeft(juce::jlimit(96, 280, getWidth() - 904)));
+    presets.setBounds(bar.removeFromLeft(juce::jlimit(78, 280, getWidth() - 960)));
     bar.removeFromLeft(8);
-    place(bar, { &load, &save }, 54);
+    place(bar, { &newRig, &load, &save }, 54);
     place(bar, { &undo, &redo }, 54);
     place(bar, { &ab }, 72);
     browse.setBounds(bar.removeFromRight(84));

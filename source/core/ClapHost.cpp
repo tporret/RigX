@@ -279,7 +279,7 @@ private:
         [](const clap_host_t*) {} // Active effects receive process() on every rendered block.
     };
     clap_host_t host {
-        CLAP_VERSION, this, "RigX", "RigX", "https://rigx.audio", "0.1.0",
+        CLAP_VERSION, this, "RigX", "RigX", "https://www.porretto.com/rigx-guitar-plugin/", RIGX_VERSION_STRING,
         [](const clap_host_t* h, const char* key) -> const void*
         {
             return ! std::strcmp(key, CLAP_EXT_PARAMS) ? &static_cast<ClapEffect*>(h->host_data)->hostParams : nullptr;
