@@ -51,6 +51,9 @@ Place place(rigx::BuiltInType type, const juce::String& label)
             if (label == "Gate")
                 return { "Gate", "Enable" };
             return { any({ "Low", "High" }) ? "Tone" : "Gain", label };
+        case T::bigSqueeze:
+            if(head=="Low" || head=="Mid" || head=="High") return {head,rest};
+            return {any({"Mix","Output"})?"Master":"Crossover",label};
         case T::squeeze:
             return { any({ "Threshold", "Ratio" }) ? "Compression"
                      : any({ "Attack", "Release" }) ? "Timing" : "Output", label };
@@ -346,14 +349,36 @@ struct BlockFaceplateView::Strip final : juce::Component
         juce::Rectangle<int> instrument;
         if(style && !plaque.isEmpty()) {
             using T=rigx::BuiltInType;
-            const bool meter=owner.panelType==T::fracture || owner.panelType==T::silence || owner.panelType==T::transpose || owner.panelType==T::ethereal;
+            const bool meter=owner.panelType==T::bigSqueeze || owner.panelType==T::fracture || owner.panelType==T::silence || owner.panelType==T::transpose || owner.panelType==T::ethereal;
             // Keep the legend and live meters beside the visible controls when scrolling.
             int h=juce::jlimit(116,juce::jmax(116,plaque.getHeight()),owner.viewport.getHeight()-28);
             auto visible=plaque.withHeight(h).withY(juce::jlimit(plaque.getY(),std::max(plaque.getY(),plaque.getBottom()-h),
                                                               owner.viewport.getViewPositionY()+13));
             instrument=ui::nameplate(g,*style,visible,meter?68:0);
         }
-        if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::fracture)
+        if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::bigSqueeze)
+        {
+            auto& state=owner.graph.effects[owner.index].spatial;
+            auto screen=instrument;
+            g.setColour(juce::Colour(0xff091729));
+            g.fillRoundedRectangle(screen.toFloat(),6);
+            screen.reduce(5,3);
+            constexpr const char* names[]={"LOW","MID","HIGH"};
+            g.setFont(ui::caps(9));
+            for(int i=0;i<3;++i) {
+                auto row=screen.removeFromTop(18);
+                float db=state.bandReduction[i].load();
+                g.setColour(juce::Colours::white);
+                g.drawText(names[i],row.removeFromLeft(29),juce::Justification::centredLeft);
+                g.drawText(juce::String(-db,1)+" dB",row.removeFromRight(46),juce::Justification::centredRight);
+                auto bar=row.reduced(1,6).toFloat();
+                g.setColour(rule);
+                g.fillRoundedRectangle(bar,2);
+                g.setColour(i==0?gold:i==1?mint:juce::Colour(0xff96bcff));
+                g.fillRoundedRectangle(bar.withWidth(bar.getWidth()*std::min(1.f,db/18)),2);
+            }
+        }
+        else if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::fracture)
         {
             auto& d=owner.graph.effects[owner.index].spatial.fracture;
             auto screen=instrument;
@@ -650,6 +675,11 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
         auto colour = juce::isPositiveAndBelow(path, int(rigx::RoutingPlan::maxPaths))
                                 ? ui::tint(rigx::SignalPath(path < 2 ? path + 1 : path + 2))
                                 : swatch.interpolatedWith(text, 0.42f);
+        if(type==rigx::BuiltInType::bigSqueeze) {
+            if(spot.section=="Low") colour=gold;
+            if(spot.section=="Mid") colour=mint;
+            if(spot.section=="High") colour=juce::Colour(0xff96bcff);
+        }
         if(type==rigx::BuiltInType::fracture)
             colour=spot.section=="Motion" || spot.section=="Performance" || spot.section=="Phrase loop"
                 ?juce::Colour(0xffbc9cff):juce::Colour(0xff59e4ef);
@@ -688,7 +718,7 @@ void BlockFaceplateView::sync()
             repaint(0,0,getWidth(),headerHeight);
             if(!strip->plaque.isEmpty()) strip->repaint(strip->plaque);
         }
-        if((slot->type==rigx::BuiltInType::transpose || slot->type==rigx::BuiltInType::fracture) && !strip->plaque.isEmpty()) strip->repaint(strip->plaque);
+        if((slot->type==rigx::BuiltInType::bigSqueeze || slot->type==rigx::BuiltInType::transpose || slot->type==rigx::BuiltInType::fracture) && !strip->plaque.isEmpty()) strip->repaint(strip->plaque);
         if(slot->type==rigx::BuiltInType::ceiling || slot->type==rigx::BuiltInType::transpose) repaint(0,0,getWidth(),headerHeight);
         power.setToggleState(! slot->bypassed, juce::dontSendNotification);
         power.setButtonText(slot->bypassed ? "Bypassed" : "Active");

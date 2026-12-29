@@ -144,15 +144,37 @@ inline constexpr SpatialControl spatialControls[]{
     { BuiltInType::fracture, "fracture", "division", "Division", " ", 0.f, 4.f, 2.f, "1/4|1/8|1/16|1/32|1/8 triplet" },
     { BuiltInType::fracture, "fracture", "phrase", "Phrase", " ", 0.f, 4.f, 0.f, "Stop|Record|Play|Overdub|Clear" },
     { BuiltInType::fracture, "fracture", "level", "Level", "%", 0.f, 100.f, 85.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_split", "Bass split", "Hz", 60.0f, 500.0f, 160.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_split", "Treble split", "Hz", 800.0f, 8000.0f, 2400.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_threshold", "Low Threshold", "dB", -60.0f, 0.0f, -22.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_ratio", "Low Ratio", ":1", 1.0f, 20.0f, 4.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_attack", "Low Attack", "ms", 0.2f, 100.0f, 4.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_release", "Low Release", "ms", 15.0f, 800.0f, 105.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_makeup", "Low Makeup", "dB", -12.0f, 12.0f, 0.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_threshold", "Mid Threshold", "dB", -60.0f, 0.0f, -16.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_ratio", "Mid Ratio", ":1", 1.0f, 20.0f, 1.6f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_attack", "Mid Attack", "ms", 0.2f, 100.0f, 18.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_release", "Mid Release", "ms", 15.0f, 800.0f, 150.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_makeup", "Mid Makeup", "dB", -12.0f, 12.0f, 0.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_threshold", "High Threshold", "dB", -60.0f, 0.0f, -12.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_ratio", "High Ratio", ":1", 1.0f, 20.0f, 1.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_attack", "High Attack", "ms", 0.2f, 100.0f, 28.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_release", "High Release", "ms", 15.0f, 800.0f, 100.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_makeup", "High Makeup", "dB", -12.0f, 12.0f, 0.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mix", "Mix", "%", 0.0f, 100.0f, 100.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "output", "Output", "dB", -24.0f, 12.0f, 0.0f },
 };
 inline constexpr auto spatialCount=std::size(spatialControls);
+inline constexpr size_t bigSqueezeStart=117;
+static_assert(spatialControls[bigSqueezeStart].type==BuiltInType::bigSqueeze);
 inline bool isSpatial(BuiltInType type) {
-    return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture;
+    return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture || type==BuiltInType::bigSqueeze;
 }
 struct SpatialState {
     // Latency is fixed at node construction. Only the message thread changes quality.
     bool detail=false;
     FractureDisplay fracture;
+    std::atomic<float> bandReduction[3]{};
     std::atomic<float> hostBpm{0};
     std::atomic<bool> held{false}, momentary{false};
     std::atomic<int> noiseStatus{0};

@@ -17,6 +17,7 @@ struct Finish
 };
 
 inline constexpr Finish finishes[] {
+    {rigx::BuiltInType::bigSqueeze, "Big Squeeze", "3-band compressor", 0xff247886,0xff122139, Print::peaks},
     {rigx::BuiltInType::fracture, "FRACTURE", "Granular looper", 0xff216986,0xff21183e, Print::prism},
     {rigx::BuiltInType::patina, "PATINA", "Stereo tape & effects", 0xffd47739,0xff492636, Print::reels},
     {rigx::BuiltInType::gate, "Latch", "Noise gate", 0xff008c89,0xff13304d, Print::steps},

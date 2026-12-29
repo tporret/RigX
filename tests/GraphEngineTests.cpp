@@ -1857,6 +1857,80 @@ int silenceRoutingTest()
     return 0;
 }
 
+int bigSqueezeTest()
+{
+    using namespace rigx;
+    constexpr auto type=BuiltInType::bigSqueeze;
+    NativeSettings settings;
+    auto& state=settings.spatial;
+    auto node=makeNativeEffect(type,settings);
+    if(!node || node->latencySamples()!=0) return 1;
+    juce::AudioBuffer<float> audio(2,128);
+    for(int rate:{44100,48000,96000}) {
+        // Integer cycles over the last half second isolate each component.
+        auto measure=[&](double bass,double treble) {
+            node->prepare(rate,128);
+            std::array<double,4> bins{};
+            for(int start=0;start<rate;start+=128) {
+                for(int j=0;j<128;++j) {
+                    double phase=juce::MathConstants<double>::twoPi*(start+j)/rate;
+                    float x=float(.5*std::sin(phase*bass)+.08*std::sin(phase*treble));
+                    audio.setSample(0,j,x); audio.setSample(1,j,-.5f*x);
+                }
+                if(!allocationChecked([&]{node->process(audio);})) return std::array<double,2>{};
+                for(int j=0;j<128;++j) {
+                    int n=start+j;
+                    if(n<rate/2 || n>=rate) continue;
+                    double x=audio.getSample(0,j);
+                    if(!std::isfinite(x) || std::abs(audio.getSample(1,j)+.5*x)>1.e-5)
+                        return std::array<double,2>{};
+                    double phase=juce::MathConstants<double>::twoPi*n/rate;
+                    bins[0]+=x*std::cos(phase*bass); bins[1]+=x*std::sin(phase*bass);
+                    bins[2]+=x*std::cos(phase*treble); bins[3]+=x*std::sin(phase*treble);
+                }
+            }
+            return std::array<double,2>{4*std::hypot(bins[0],bins[1])/rate,4*std::hypot(bins[2],bins[3])/rate};
+        };
+        state.set(bigSqueezeStart+17,1);
+        auto wet=measure(80,6000);
+        std::cout<<rate<<" Hz: low "<<wet[0]<<" high "<<wet[1]<<std::endl;
+        if(!(wet[0]>.05 && wet[0]<.3 && std::abs(wet[1]-.08)<.001)) return 2;
+        if(state.bandReduction[0]<5 || state.bandReduction[2]!=0) return 3;
+        node->resetTail();
+        if(state.bandReduction[0]!=0) return 4;
+        state.set(bigSqueezeStart+17,0);
+        auto dry=measure(160,2400);
+        if(std::abs(dry[0]-.5)>.0001 || std::abs(dry[1]-.08)>.0001) return 5;
+    }
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,64);
+    auto& graph=processor.getGraphEngine();
+    RigXAudioProcessorEditor editor(processor);
+    auto* library=findWidget<PresetBrowser>(editor);
+    auto* chain=findWidget<SignalChainView>(editor);
+    if(!library || !chain) return 6;
+    chain->select(0);
+    for(size_t i=0;i<library->items.size();++i)
+        if(library->items[i].type==type) library->activate(int(i));
+    if(chain->title(0)!="Big Squeeze" || !findWidget<juce::Slider>(editor,"Low Ratio")) return 7;
+    auto controls=RigSerializer::bindings(graph,0,type,nullptr);
+    if(controls.size()!=19) return 8;
+    for(auto& c:controls) {
+        if(!c.automation) return 9;
+        c.automation->setValue(.375f);
+    }
+    juce::var snapshot;
+    Render other;
+    other.graph.prepareToPlay(48000,64);
+    if(!loaded(RigSerializer::capture(graph,snapshot)) ||
+       !loaded(RigSerializer::restore(snapshot,other.graph)) ||
+       other.graph.getSlots()[0].type!=type) return 10;
+    auto restored=RigSerializer::bindings(other.graph,0,type,nullptr);
+    if(restored.size()!=19) return 11;
+    for(auto& c:restored) if(c.read()!=.375f) return 12;
+    return 0;
+}
+
 int fractureTest()
 {
     using namespace rigx;
@@ -2592,6 +2666,7 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-pitch") return tunerPitchTest();
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-editor") return tunerEditorTest();
     if (argc == 2 && std::string_view(argv[1]) == "--silence") return silenceRoutingTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--big-squeeze") return bigSqueezeTest();
     if (argc == 2 && std::string_view(argv[1]) == "--fracture") return fractureTest();
     if (argc == 2 && std::string_view(argv[1]) == "--patina") return patinaTest();
     if (argc == 2 && std::string_view(argv[1]) == "--ethereal") return etherealTest();

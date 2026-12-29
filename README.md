@@ -1,10 +1,10 @@
-# RigX 0.4.0
+# RigX 0.5.0
 
 RigX is a Windows guitar rig, effects host and practice tool. Run the standalone app with an audio interface or load RigX as a VST3 effect in a DAW.
 
-**New in 0.4.0**  Shape a sound with [PATINA](docs/PATINA.md), turn it into a granular loop with [FRACTURE](docs/FRACTURE.md), or start with one of five new factory rigs.
+**New in 0.5.0**  [Big Squeeze](docs/BIG_SQUEEZE.md) is a three-band stereo compressor. Tame the thump of palm mutes while keeping the pick attack clear.
 
-[Download the published RigX v0.4.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.4.0/RigX-v0.4.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.4.0)
+[Download the published RigX v0.5.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.5.0/RigX-v0.5.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.5.0)
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
@@ -114,7 +114,7 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 
 | Family | Blocks |
 | --- | --- |
-| Dynamics | Latch (Noise Gate), Silence, Squeeze, Ceiling |
+| Dynamics | Latch (Noise Gate), Silence, Squeeze, Big Squeeze, Ceiling |
 | Boost, drive and distortion | Lift, Verdant, Honeycomb (Yellow Drive), Riot, Velvet, Chainsaw, NAM Pedal |
 | EQ | Contour |
 | Modulation | Lagoon (Blue Chorus), Dimension, Mach One (Jet Flange), Sunspin (Warm Phase), Flux, PATINA |
@@ -123,6 +123,12 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 | Utility | Transpose, Relay (Pre-Amp Looper) |
 | Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), Baffle (Dual-IR Cabinet) |
 | Routing | Fork (Splitter), Alloy (Mixer) |
+
+### Big Squeeze
+
+Choose **Library > Dynamics > Big Squeeze** after the amp and cabinet. Alternate open chords with hard palm mutes and adjust Low Threshold until the LOW meter shows about 3 to 6 dB of reduction on the mutes. The default splits are 160 Hz and 2.4 kHz. High Ratio starts at 1:1 so the upper band stays uncompressed.
+
+Each band has its own threshold, ratio, attack, release, makeup gain and stereo-linked gain reduction meter. Set Mix to blend in the uncompressed sound, then use Output to match the bypass level. See the [Big Squeeze guide](docs/BIG_SQUEEZE.md) for crossover and timing tips.
 
 ### PATINA and FRACTURE
 

@@ -43,7 +43,7 @@ RigXAudioProcessor::RigXAudioProcessor()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true))
 {
-    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,72}, {72,97}, {97,rigx::spatialCount}})
+    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,72}, {72,97}, {97,rigx::bigSqueezeStart}, {rigx::bigSqueezeStart,rigx::spatialCount}})
     for(size_t s=0;s<rigx::GraphEngine::slotCount;++s)
         for(size_t i=range.first;i<range.second;++i)
         {

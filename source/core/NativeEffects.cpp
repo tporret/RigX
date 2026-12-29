@@ -80,6 +80,103 @@ struct Squeeze final : SlotProcess
     }
 };
 
+struct BigSqueeze final : SlotProcess
+{
+    explicit BigSqueeze(SpatialState& controls) : state(controls) {}
+    SpatialState& state;
+    juce::dsp::LinkwitzRileyFilter<float> lowSplit, highSplit, alignLow;
+    Ramp lowHz, highHz, mix, output;
+    float ms=0, maxHz=0;
+    struct Band {
+        Ramp threshold, slope, attack, release, makeup;
+        float reduction=0;
+        float process(float left,float right,float blend) noexcept {
+            const float peak=std::max(std::abs(left),std::abs(right));
+            const float over=juce::Decibels::gainToDecibels(peak)-threshold.getNextValue();
+            const float knee=std::max(0.f,over+3);
+            const float target=slope.getNextValue()*(over>=3?over:knee*knee/12);
+            const float a=attack.getNextValue(), b=release.getNextValue();
+            reduction+=(target-reduction)*(target>reduction?a:b);
+            return std::lerp(1.f,gain(makeup.getNextValue()-reduction),blend);
+        }
+    } bands[3];
+
+    float value(size_t offset) const noexcept {
+        const auto i=bigSqueezeStart+offset;
+        return spatialControls[i].value(state.params[i].load(),false);
+    }
+    void update(double rate=0) noexcept {
+        auto set=[rate](Ramp& ramp,float x) {
+            if(rate>0) ramp.prepare(rate,x);
+            else ramp.setTargetValue(x);
+        };
+        set(lowHz,std::min(maxHz,value(0)));
+        set(highHz,std::min(maxHz,value(1)));
+        for(size_t i=0;i<3;++i) {
+            auto& b=bands[i];
+            const auto j=2+5*i;
+            set(b.threshold,value(j));
+            set(b.slope,1-1/value(j+1));
+            set(b.attack,-std::expm1(-ms/value(j+2)));
+            set(b.release,-std::expm1(-ms/value(j+3)));
+            set(b.makeup,value(j+4));
+        }
+        set(mix,value(17)*.01f);
+        set(output,gain(value(18)));
+    }
+    void prepare(double rate,int block) override {
+        ms=float(1000/rate);
+        maxHz=float(.45*rate);
+        update(rate);
+        for(auto* filter:{&lowSplit,&highSplit,&alignLow})
+            filter->prepare({rate,juce::uint32(block),2});
+        alignLow.setType(juce::dsp::LinkwitzRileyFilterType::allpass);
+        lowSplit.setCutoffFrequency(lowHz.getCurrentValue());
+        highSplit.setCutoffFrequency(highHz.getCurrentValue());
+        alignLow.setCutoffFrequency(highHz.getCurrentValue());
+        resetTail();
+    }
+    void resetTail() noexcept override {
+        lowSplit.reset(); highSplit.reset(); alignLow.reset();
+        for(int i=0;i<3;++i) {
+            bands[i].reduction=0;
+            state.bandReduction[i]=0;
+        }
+    }
+    void process(Audio& audio) noexcept override {
+        if(audio.getNumChannels()<2) return;
+        update();
+        auto* l=audio.getWritePointer(0);
+        auto* r=audio.getWritePointer(1);
+        for(int n=0;n<audio.getNumSamples();++n) {
+            if(lowHz.isSmoothing()) lowSplit.setCutoffFrequency(lowHz.getNextValue());
+            if(highHz.isSmoothing()) {
+                const float hz=highHz.getNextValue();
+                highSplit.setCutoffFrequency(hz);
+                alignLow.setCutoffFrequency(hz);
+            }
+            float signal[3][2];
+            for(int c=0;c<2;++c) {
+                float upper;
+                lowSplit.processSample(c,c?r[n]:l[n],signal[0][c],upper);
+                highSplit.processSample(c,upper,signal[1][c],signal[2][c]);
+                // Match the second crossover's phase on the bass path.
+                signal[0][c]=alignLow.processSample(c,signal[0][c]);
+            }
+            // Blend inside each band so dry and compressed audio stay aligned.
+            const float blend=mix.getNextValue(), trim=output.getNextValue();
+            float left=0,right=0;
+            for(int i=0;i<3;++i) {
+                float g=bands[i].process(signal[i][0],signal[i][1],blend);
+                left+=signal[i][0]*g;
+                right+=signal[i][1]*g;
+            }
+            l[n]=left*trim; r[n]=right*trim;
+        }
+        for(int i=0;i<3;++i) state.bandReduction[i]=bands[i].reduction;
+    }
+};
+
 struct Lift final : SlotProcess
 {
     explicit Lift(const Settings::Boost& controls) : s(controls) {}
@@ -659,6 +756,7 @@ std::unique_ptr<SlotProcess> makeNativeEffect(BuiltInType type, NativeSettings& 
         case BuiltInType::crystalsReverseDelay: return std::make_unique<SpatialNode<spatial::CrystalsReverseDelay,20,8>>(s.spatial);
         case BuiltInType::ceiling: return std::make_unique<SpatialNode<spatial::Ceiling,28,3>>(s.spatial);
         case BuiltInType::flux: return std::make_unique<SpatialNode<spatial::Flux,31,12>>(s.spatial);
+        case BuiltInType::bigSqueeze: return std::make_unique<BigSqueeze>(s.spatial);
         case BuiltInType::fracture: return std::make_unique<SpatialNode<Fracture,97,20>>(s.spatial);
         case BuiltInType::patina: return std::make_unique<SpatialNode<Patina,72,25>>(s.spatial);
         case BuiltInType::silence: return std::make_unique<SpatialNode<spectral::Silence,66,6>>(s.spatial);

@@ -177,9 +177,9 @@
   <section class="rx-band rx-hero">
     <div class="rx-wrap rx-split">
       <div>
-        <p class="rx-tag">RigX 0.4.0 &nbsp; / &nbsp; Windows x64</p>
+        <p class="rx-tag">RigX 0.5.0 &nbsp; / &nbsp; Windows x64</p>
         <h1>Build a rig.<br><span class="rx-accent">Start a jam.</span></h1>
-        <p class="rx-copy">Build a guitar rig with NAM or AIDA-X captures and your favorite plug-ins. Record a dry riff on the four-track looper, then swap amps while the drums play. Run standalone or as a VST3 in your DAW.</p>
+        <p class="rx-copy">Build a guitar rig with NAM or AIDA-X captures and your favorite plug-ins. New in 0.5.0, Big Squeeze controls the low end of palm mutes while keeping your pick attack clear. Run standalone or as a VST3 in your DAW.</p>
         <div class="rx-actions"><a class="rx-btn" href="#rx-windows">Get RigX for Windows &darr;</a><a href="#rx-rig">Explore the rig</a></div>
       </div>
       <fieldset class="rx-switch" aria-label="Preview the RigX interface">
@@ -247,7 +247,7 @@
         <input type="radio" name="rx-family" id="rx-f8"><label for="rx-f8">Amp/Cab</label>
         <input type="radio" name="rx-family" id="rx-f9"><label for="rx-f9">Routing</label>
         <div class="rx-grid">
-          <article class="rx-family1"><small>Dynamics</small><h3>Latch, Silence, Squeeze, Ceiling</h3><p>Before drive, mute the strings and switch Silence Learn on for a second, then off to capture the noise floor.</p></article>
+          <article class="rx-family1"><small>Dynamics</small><h3>Latch, Silence, Squeeze, Big Squeeze, Ceiling</h3><p>Put Big Squeeze after the cabinet. Watch the three gain reduction meters as you switch between open chords and palm mutes. <a href="https://github.com/tporret/RigX/blob/v0.5.0/docs/BIG_SQUEEZE.md">Big Squeeze guide</a></p></article>
           <article class="rx-family2"><small>Drive</small><h3>Lift, Verdant, Honeycomb, Riot, Velvet, Chainsaw, NAM Pedal</h3><p>Push a clean amp with Lift or switch to Velvet for a fuzz lead.</p></article>
           <article class="rx-family3"><small>EQ</small><h3>Contour</h3><p>Place Contour after the cabinet and trim the low end to leave room for bass.</p></article>
           <article class="rx-family4"><small>Modulation</small><h3>Lagoon, Dimension, Mach One, Sunspin, Flux, PATINA</h3><p>Map an expression pedal to Flux cutoff and sweep the filter as you play.</p></article>
@@ -259,8 +259,8 @@
         </div>
       </fieldset>
       <div class="rx-prep rx-split">
-        <article><h3>PATINA &middot; Four modules, one slot</h3><p>Try Polaroid Summer for cassette wobble or Backward Sparks for reverse delay into fuzz. Rearrange the four modules and loop up to 16 seconds of knob movements. <a href="https://github.com/tporret/RigX/blob/v0.4.0/docs/PATINA.md">Explore PATINA</a></p></article>
-        <article><h3>FRACTURE &middot; Turn a chord into a loop</h3><p>Pick from 11 granular modes and record a 60-second phrase. Try Clockwork Glass for rhythmic arpeggios or Satellite Drift for octave-down movement. <a href="https://github.com/tporret/RigX/blob/v0.4.0/docs/FRACTURE.md">Explore FRACTURE</a></p></article>
+        <article><h3>PATINA &middot; Four modules, one slot</h3><p>Try Polaroid Summer for cassette wobble or Backward Sparks for reverse delay into fuzz. Rearrange the four modules and loop up to 16 seconds of knob movements. <a href="https://github.com/tporret/RigX/blob/v0.5.0/docs/PATINA.md">Explore PATINA</a></p></article>
+        <article><h3>FRACTURE &middot; Turn a chord into a loop</h3><p>Pick from 11 granular modes and record a 60-second phrase. Try Clockwork Glass for rhythmic arpeggios or Satellite Drift for octave-down movement. <a href="https://github.com/tporret/RigX/blob/v0.5.0/docs/FRACTURE.md">Explore FRACTURE</a></p></article>
         <article><h3>Check your gain at a glance</h3><p>Watch the left and right channels before input selection and after the final mix. Peaks hold for 1.5 seconds. If IN clips, lower your interface gain. If only OUT clips, check your mix. Click the meters to clear the red lights.</p></article>
         <article><h3>Bring your pedals and rooms</h3><p>Load a pedal-only .nam capture before the amp with NAM Pedal. After the cabinet, add IR Reverb and choose a mono or stereo WAV impulse up to 30 seconds long. Browse neighboring files with the arrows.</p></article>
       </div>
@@ -390,15 +390,16 @@
   <section class="rx-band rx-start" id="rx-windows">
     <div class="rx-wrap rx-split">
       <div><p class="rx-tag">04 / Windows x64</p><h2>Plug in and play.</h2>
-        <div class="rx-actions"><a class="rx-btn" href="https://github.com/tporret/RigX/releases/download/v0.4.0/RigX-v0.4.0-Windows-x64.zip">Download v0.4.0 &darr;</a><a href="https://github.com/tporret/RigX/releases/tag/v0.4.0">Release notes</a></div>
+        <div class="rx-actions"><a class="rx-btn" href="https://github.com/tporret/RigX/releases/download/v0.5.0/RigX-v0.5.0-Windows-x64.zip">Download v0.5.0 &darr;</a><a href="https://github.com/tporret/RigX/releases/tag/v0.5.0">Release notes</a></div>
         <p class="rx-copy">Standalone + VST3 for Windows x64.</p>
       </div>
       <div class="rx-list rx-faq">
         <h3>Install &amp; factory rigs FAQ</h3>
-        <details open><summary>Where should I start with the five new presets?</summary><p>After installing the factory captures, open Library &gt; Rigs and choose 20 - Cathedral of Dust. Let a chord swell through PATINA, then engage Hold in FRACTURE and play over the sustained sound.</p></details>
+        <details open><summary>How do I dial in Big Squeeze?</summary><p>Choose Library &gt; Dynamics &gt; Big Squeeze. Play hard palm mutes and adjust Low Threshold for 3 to 6 dB of reduction. Leave High Ratio at 1:1 to keep the top end open.</p></details>
+        <details><summary>How do I try PATINA and FRACTURE together?</summary><p>After installing the factory captures, open Library &gt; Rigs and choose 20 - Cathedral of Dust. Let a chord swell through PATINA, then engage Hold in FRACTURE and play over the sustained sound.</p></details>
         <details><summary>What's in the ZIP?</summary><p>The unsigned Windows x64 app and VST3 bundle, assets, 20 factory presets, setup guides and licenses. Extract the entire ZIP before use. Third-party plug-ins and NAM captures are separate.</p></details>
         <details><summary>Where do the assets go?</summary><p>Keep Standalone/assets beside RigX.exe. Choose your interface in Options &rarr; Audio/MIDI Settings.</p><p>For a DAW, leave assets inside RigX.vst3/Contents/Resources. Copy the complete RigX.vst3 folder to C:\Program Files\Common Files\VST3\ and rescan.</p></details>
-        <details><summary>How do I load the 20 factory rigs?</summary><p>Download the six external NAM captures in the <a href="https://github.com/tporret/RigX/blob/v0.4.0/assets/starter_pack/Factory/README.md">factory setup guide</a>. Keep their filenames and put them in starter_pack/Factory/NAM under each assets folder before installation. You can build a native effects chain without them.</p></details>
+        <details><summary>How do I load the 20 factory rigs?</summary><p>Download the six external NAM captures in the <a href="https://github.com/tporret/RigX/blob/v0.5.0/assets/starter_pack/Factory/README.md">factory setup guide</a>. Keep their filenames and put them in starter_pack/Factory/NAM under each assets folder before installation. You can build a native effects chain without them.</p></details>
         <details><summary>Are recorded loops saved?</summary><p>Loops are session-only. Presets and DAW sessions recall your Jam settings and looper configuration, but recorded audio disappears when the session ends.</p></details>
       </div>
     </div>

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(RigX VERSION 0.4.0 LANGUAGES CXX)
+project(RigX VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -148,6 +148,7 @@ if (RIGX_BUILD_TESTS)
     add_test(NAME RigXSilenceDSP COMMAND RigXSpectralTests silence)
     add_test(NAME RigXSilenceRouting COMMAND RigXTests --silence)
     add_test(NAME RigXEtherealDSP COMMAND RigXSpectralTests ethereal)
+    add_test(NAME RigXBigSqueeze COMMAND RigXTests --big-squeeze)
     add_test(NAME RigXFracture COMMAND RigXTests --fracture)
     add_test(NAME RigXPatina COMMAND RigXTests --patina)
     add_test(NAME RigXEtherealRouting COMMAND RigXTests --ethereal)
