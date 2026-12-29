@@ -58,6 +58,18 @@ Place place(rigx::BuiltInType type, const juce::String& label)
             return { "Boost", label };
         case T::blueChorus:
             return { any({ "Rate", "Depth" }) ? "Modulation" : "Output", label };
+        case T::fracture:
+            return {any({"Mode","Size","Density","Position","Scatter"})?"Grains":
+                    any({"Pitch","Width","Wobble","Feedback"})?"Motion":
+                    any({"Filter","Reverb","Mix"})?"Space":
+                    any({"Hold","Reverse","Bloom"})?"Performance":
+                    any({"Sync","Tempo","Division"})?"Clock":"Phrase loop",label};
+        case T::patina:
+            return {any({"Character","Gain","Tone","Blend"})?"Character":
+                    any({"Motion","Rate","Depth","Width"})?"Motion":
+                    any({"Space","Time","Decay","Send"})?"Space":
+                    any({"Texture","Wear","Flutter","Amount"})?"Texture":
+                    any({"Tempo","Sync","Tap","Gesture","Capture"})?"Performance":"Master",label};
         case T::silence:
             return {any({"Learn","Mode"})?"Noise profile":label=="Mix"?"Output":"Suppression",label};
         case T::ethereal:
@@ -334,14 +346,43 @@ struct BlockFaceplateView::Strip final : juce::Component
         juce::Rectangle<int> instrument;
         if(style && !plaque.isEmpty()) {
             using T=rigx::BuiltInType;
-            const bool meter=owner.panelType==T::silence || owner.panelType==T::transpose || owner.panelType==T::ethereal;
+            const bool meter=owner.panelType==T::fracture || owner.panelType==T::silence || owner.panelType==T::transpose || owner.panelType==T::ethereal;
             // Keep the legend and live meters beside the visible controls when scrolling.
             int h=juce::jlimit(116,juce::jmax(116,plaque.getHeight()),owner.viewport.getHeight()-28);
             auto visible=plaque.withHeight(h).withY(juce::jlimit(plaque.getY(),std::max(plaque.getY(),plaque.getBottom()-h),
                                                               owner.viewport.getViewPositionY()+13));
             instrument=ui::nameplate(g,*style,visible,meter?68:0);
         }
-        if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::silence)
+        if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::fracture)
+        {
+            auto& d=owner.graph.effects[owner.index].spatial.fracture;
+            auto screen=instrument;
+            g.setColour(juce::Colour(0xff09112a));
+            g.fillRoundedRectangle(screen.toFloat(),6);
+            screen.reduce(6,3);
+            auto status=screen.removeFromBottom(16);
+            auto area=screen.toFloat().reduced(1,2);
+            auto x=[&](float pos) { return area.getX()+area.getWidth()*pos; };
+            g.setColour(juce::Colour(0xff29546a));
+            g.drawHorizontalLine(screen.getCentreY(),area.getX(),area.getRight());
+            g.setColour(juce::Colour(0xff50e5ef));
+            for(int i=0;i<96;++i) {
+                float h=.5f*area.getHeight()*std::min(1.f,std::sqrt(d.peaks[i].load()));
+                g.drawVerticalLine(int(x(i/96.f)),area.getCentreY()-h,area.getCentreY()+h);
+            }
+            g.setColour(juce::Colour(0xffc392ff));
+            for(auto& voice:d.voices) {
+                float pos=voice.load();
+                if(pos>=0) g.fillEllipse(x(pos)-2,area.getCentreY()-2,4,4);
+            }
+            g.setColour(juce::Colours::white);
+            g.drawVerticalLine(int(x(d.head.load()/96.f)),area.getY(),area.getBottom());
+            constexpr const char* labels[]={"STOP","REC","PLAY","DUB"};
+            g.setFont(ui::caps(10));
+            g.drawText(labels[d.transport.load()],status,juce::Justification::centredLeft);
+            g.drawText(juce::String(d.seconds.load(),1)+" s",status,juce::Justification::centredRight);
+        }
+        else if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::silence)
         {
             auto& s=owner.graph.effects[owner.index].spatial;
             auto screen=instrument;
@@ -606,9 +647,18 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
         const auto spot = place(type, binding.label);
         // Routing controls are per path, so they take that path's colour.
         const int path = ! slot && binding.label.substring(1, 2) == " " ? int(binding.label[0]) - 'A' : -1;
-        const auto colour = juce::isPositiveAndBelow(path, int(rigx::RoutingPlan::maxPaths))
+        auto colour = juce::isPositiveAndBelow(path, int(rigx::RoutingPlan::maxPaths))
                                 ? ui::tint(rigx::SignalPath(path < 2 ? path + 1 : path + 2))
                                 : swatch.interpolatedWith(text, 0.42f);
+        if(type==rigx::BuiltInType::fracture)
+            colour=spot.section=="Motion" || spot.section=="Performance" || spot.section=="Phrase loop"
+                ?juce::Colour(0xffbc9cff):juce::Colour(0xff59e4ef);
+        if(type==rigx::BuiltInType::patina) {
+            if(spot.section=="Character") colour=juce::Colour(0xffffa359);
+            if(spot.section=="Motion") colour=juce::Colour(0xff69dbac);
+            if(spot.section=="Space") colour=juce::Colour(0xff75c4ff);
+            if(spot.section=="Texture") colour=juce::Colour(0xffd89bf7);
+        }
         auto group = std::find_if(groups.begin(), groups.end(), [&](const Group& g) { return g.name == spot.section; });
         if (group == groups.end())
             group = groups.insert(group, { spot.section, {}, {} });
@@ -638,7 +688,7 @@ void BlockFaceplateView::sync()
             repaint(0,0,getWidth(),headerHeight);
             if(!strip->plaque.isEmpty()) strip->repaint(strip->plaque);
         }
-        if(slot->type==rigx::BuiltInType::transpose && !strip->plaque.isEmpty()) strip->repaint(strip->plaque);
+        if((slot->type==rigx::BuiltInType::transpose || slot->type==rigx::BuiltInType::fracture) && !strip->plaque.isEmpty()) strip->repaint(strip->plaque);
         if(slot->type==rigx::BuiltInType::ceiling || slot->type==rigx::BuiltInType::transpose) repaint(0,0,getWidth(),headerHeight);
         power.setToggleState(! slot->bypassed, juce::dontSendNotification);
         power.setButtonText(slot->bypassed ? "Bypassed" : "Active");

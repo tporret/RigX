@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "squeeze",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Threshold",
+          "value": 0.6
+        },
+        {
+          "id": "Ratio",
+          "value": 0.1578947
+        },
+        {
+          "id": "Attack",
+          "value": 0.19
+        },
+        {
+          "id": "Release",
+          "value": 0.08
+        },
+        {
+          "id": "Makeup",
+          "value": 0.105
+        },
+        {
+          "id": "Mix",
+          "value": 0.56
+        }
+      ]
+    },
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://Fender Twin Reverb Clean - SM57 KSM137.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.5625
+        },
+        {
+          "id": "Output",
+          "value": 0.70833333
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.4166667
+        },
+        {
+          "id": "High",
+          "value": 0.5833333
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "patina",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "character",
+          "value": 1.0
+        },
+        {
+          "id": "gain",
+          "value": 0.19
+        },
+        {
+          "id": "tone",
+          "value": 0.74
+        },
+        {
+          "id": "blend",
+          "value": 0.69
+        },
+        {
+          "id": "motion",
+          "value": 0.4
+        },
+        {
+          "id": "rate",
+          "value": 0.16
+        },
+        {
+          "id": "depth",
+          "value": 0.39
+        },
+        {
+          "id": "width",
+          "value": 0.82
+        },
+        {
+          "id": "space",
+          "value": 0.0
+        },
+        {
+          "id": "time",
+          "value": 0.45
+        },
+        {
+          "id": "decay",
+          "value": 0.4
+        },
+        {
+          "id": "send",
+          "value": 0.25
+        },
+        {
+          "id": "texture",
+          "value": 0.2
+        },
+        {
+          "id": "wear",
+          "value": 0.34
+        },
+        {
+          "id": "flutter",
+          "value": 0.21
+        },
+        {
+          "id": "amount",
+          "value": 0.35
+        },
+        {
+          "id": "order",
+          "value": 0.0
+        },
+        {
+          "id": "drift",
+          "value": 0.36
+        },
+        {
+          "id": "age",
+          "value": 0.28
+        },
+        {
+          "id": "mix",
+          "value": 0.87
+        },
+        {
+          "id": "tempo",
+          "value": 0.4
+        },
+        {
+          "id": "sync",
+          "value": 0.0
+        },
+        {
+          "id": "tap",
+          "value": 0.0
+        },
+        {
+          "id": "gesture",
+          "value": 0.0
+        },
+        {
+          "id": "capture",
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "type": "fracture",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mode",
+          "value": 0.5
+        },
+        {
+          "id": "size",
+          "value": 0.33760684
+        },
+        {
+          "id": "density",
+          "value": 0.22580645
+        },
+        {
+          "id": "position",
+          "value": 0.0090625
+        },
+        {
+          "id": "scatter",
+          "value": 0.24
+        },
+        {
+          "id": "pitch",
+          "value": 0.5
+        },
+        {
+          "id": "width",
+          "value": 0.84
+        },
+        {
+          "id": "wobble",
+          "value": 0.17
+        },
+        {
+          "id": "feedback",
+          "value": 0.22352941
+        },
+        {
+          "id": "filter",
+          "value": 0.36871508
+        },
+        {
+          "id": "reverb",
+          "value": 0.21
+        },
+        {
+          "id": "mix",
+          "value": 0.57
+        },
+        {
+          "id": "hold",
+          "value": 0.0
+        },
+        {
+          "id": "reverse",
+          "value": 0.0
+        },
+        {
+          "id": "bloom",
+          "value": 0.0
+        },
+        {
+          "id": "sync",
+          "value": 0.0
+        },
+        {
+          "id": "tempo",
+          "value": 0.4
+        },
+        {
+          "id": "division",
+          "value": 0.5
+        },
+        {
+          "id": "phrase",
+          "value": 0.0
+        },
+        {
+          "id": "level",
+          "value": 0.85
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

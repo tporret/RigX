@@ -1,14 +1,14 @@
-# RigX 0.3.0
+# RigX 0.4.0
 
 RigX is a Windows guitar rig, effects host and practice tool. Run the standalone app with an audio interface or load RigX as a VST3 effect in a DAW.
 
-**New in the 0.3.0 release:** Monitor stereo input and output peaks, spot late audio blocks, load pedal captures with NAM Pedal and add room impulses with IR Reverb.
+**New in 0.4.0**  Shape a sound with [PATINA](docs/PATINA.md), turn it into a granular loop with [FRACTURE](docs/FRACTURE.md), or start with one of five new factory rigs.
 
-[Download the published RigX v0.3.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.3.0/RigX-v0.3.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.3.0)
+[Download the published RigX v0.4.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.4.0/RigX-v0.4.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.4.0)
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
-The 15 factory presets require six **separate** NAM downloads. Follow the [capture guide](assets/starter_pack/Factory/README.md). The assets root is `Standalone/assets` or `VST3/RigX.vst3/Contents/Resources/assets`. Install captures before copying the plugin. You can build a rig with the native effects without these downloads.
+The 20 factory presets require six **separate** NAM downloads. Follow the [capture guide](assets/starter_pack/Factory/README.md). The assets root is `Standalone/assets` or `VST3/RigX.vst3/Contents/Resources/assets`. Install captures before copying the plugin. You can build a rig with the native effects without these downloads.
 
 ## Start playing
 
@@ -55,7 +55,7 @@ Routing templates keep your current input. For a guitar connected to input 1, se
 
 ## Factory presets
 
-The preset selector and Library include [15 song-inspired factory rigs](assets/starter_pack/Factory/README.md) using native RigX effects and six local NAM amp-and-cab captures. See the guide for pickup suggestions, download links and redistribution restrictions.
+The preset selector and Library include [15 song-inspired rigs and five original PATINA and FRACTURE presets](assets/starter_pack/Factory/README.md) using native RigX effects and six local NAM amp-and-cab captures. See the guide for pickup suggestions, download links and redistribution restrictions.
 
 ## Live MIDI and MIDI Learn
 
@@ -117,12 +117,21 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 | Dynamics | Latch (Noise Gate), Silence, Squeeze, Ceiling |
 | Boost, drive and distortion | Lift, Verdant, Honeycomb (Yellow Drive), Riot, Velvet, Chainsaw, NAM Pedal |
 | EQ | Contour |
-| Modulation | Lagoon (Blue Chorus), Dimension, Mach One (Jet Flange), Sunspin (Warm Phase), Flux |
-| Delay | Patina (Bucket Delay), Parallax (MicroPitch Delay), Prism (Crystals Reverse Delay), Nebula |
+| Modulation | Lagoon (Blue Chorus), Dimension, Mach One (Jet Flange), Sunspin (Warm Phase), Flux, PATINA |
+| Delay | Patina (Bucket Delay), Parallax (MicroPitch Delay), Prism (Crystals Reverse Delay), Nebula, FRACTURE |
 | Reverb | Afterglow (Ambient FDN Verb), Ethereal, IR Reverb |
 | Utility | Transpose, Relay (Pre-Amp Looper) |
 | Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), Baffle (Dual-IR Cabinet) |
 | Routing | Fork (Splitter), Alloy (Mixer) |
+
+### PATINA and FRACTURE
+
+- **Mod > PATINA** puts four stereo modules in one slot. Pick a sound for Character, Motion, Space and Texture, then try any of the 24 orders. Use Gesture to loop up to 16 seconds of knob movements or Capture to repeat up to four seconds of input. [PATINA guide](docs/PATINA.md)
+- **Delay > FRACTURE** takes grains from the last 32 seconds of input. Choose from 11 modes, watch the grains on the waveform, and record up to 60 seconds of processed audio in the phrase looper. [FRACTURE guide](docs/FRACTURE.md)
+
+Start with **16 - Polaroid Summer** for cassette wobble or **17 - Backward Sparks** for reverse delay into fuzz. Try **18 - Clockwork Glass** for arpeggios and **19 - Satellite Drift** for octave-down stereo movement. **20 - Cathedral of Dust** combines PATINA's swells and cassette texture with FRACTURE's Bloom. Let a chord ring, engage Hold, then play a melody over it.
+
+Presets recall control settings. Record the output in your DAW to keep captured audio, phrase loops or gesture performances.
 
 ### Silence
 

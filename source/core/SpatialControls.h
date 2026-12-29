@@ -1,5 +1,6 @@
 #pragma once
 #include "BuiltInNodes.h"
+#include "../dsp/FractureDisplay.h"
 
 namespace rigx {
 struct SpatialControl {
@@ -98,14 +99,61 @@ inline constexpr SpatialControl spatialControls[]{
     { BuiltInType::silence, "silence", "smoothing", "Smoothing", "%", 0.f, 100.f, 55.f },
     { BuiltInType::silence, "silence", "mix", "Mix", "%", 0.f, 100.f, 100.f },
     { BuiltInType::silence, "silence", "mode", "Mode", " ", 0.f, 1.f, 0.f, "Adaptive|Learned Profile" },
+    { BuiltInType::patina, "patina", "character", "Character", " ", 0.f, 5.f, 2.f, "Off|Drive|Sweeten|Fuzz|Resonance|Swell" },
+    { BuiltInType::patina, "patina", "gain", "Gain", "%", 0.f, 100.f, 32.f },
+    { BuiltInType::patina, "patina", "tone", "Tone", "%", 0.f, 100.f, 62.f },
+    { BuiltInType::patina, "patina", "blend", "Blend", "%", 0.f, 100.f, 65.f },
+    { BuiltInType::patina, "patina", "motion", "Motion", " ", 0.f, 5.f, 2.f, "Off|Vibrato|Chorus|Phaser|Tremolo|Pitch" },
+    { BuiltInType::patina, "patina", "rate", "Rate", "%", 0.f, 100.f, 22.f },
+    { BuiltInType::patina, "patina", "depth", "Depth", "%", 0.f, 100.f, 24.f },
+    { BuiltInType::patina, "patina", "width", "Width", "%", 0.f, 100.f, 70.f },
+    { BuiltInType::patina, "patina", "space", "Space", " ", 0.f, 5.f, 1.f, "Off|Delay|Reverse|Reverb|Shimmer|Diffusion" },
+    { BuiltInType::patina, "patina", "time", "Time", "%", 0.f, 100.f, 45.f },
+    { BuiltInType::patina, "patina", "decay", "Decay", "%", 0.f, 100.f, 40.f },
+    { BuiltInType::patina, "patina", "send", "Send", "%", 0.f, 100.f, 25.f },
+    { BuiltInType::patina, "patina", "texture", "Texture", " ", 0.f, 5.f, 1.f, "Off|Cassette|Vinyl|Bitcrush|Glitch|Broken Tape" },
+    { BuiltInType::patina, "patina", "wear", "Wear", "%", 0.f, 100.f, 30.f },
+    { BuiltInType::patina, "patina", "flutter", "Flutter", "%", 0.f, 100.f, 25.f },
+    { BuiltInType::patina, "patina", "amount", "Amount", "%", 0.f, 100.f, 55.f },
+    { BuiltInType::patina, "patina", "order", "Order", " ", 0.f, 23.f, 0.f, "C M S T|C M T S|C S M T|C S T M|C T M S|C T S M|M C S T|M C T S|M S C T|M S T C|M T C S|M T S C|S C M T|S C T M|S M C T|S M T C|S T C M|S T M C|T C M S|T C S M|T M C S|T M S C|T S C M|T S M C" },
+    { BuiltInType::patina, "patina", "drift", "Drift", "%", 0.f, 100.f, 20.f },
+    { BuiltInType::patina, "patina", "age", "Age", "%", 0.f, 100.f, 30.f },
+    { BuiltInType::patina, "patina", "mix", "Mix", "%", 0.f, 100.f, 80.f },
+    { BuiltInType::patina, "patina", "tempo", "Tempo", "BPM", 40.f, 240.f, 120.f },
+    { BuiltInType::patina, "patina", "sync", "Sync", " ", 0.f, 2.f, 0.f, "Free|Clock|Host" },
+    { BuiltInType::patina, "patina", "tap", "Tap", "", 0.f, 1.f, 0.f },
+    { BuiltInType::patina, "patina", "gesture", "Gesture", " ", 0.f, 2.f, 0.f, "Off|Record|Play" },
+    { BuiltInType::patina, "patina", "capture", "Capture", "", 0.f, 1.f, 0.f },
+    { BuiltInType::fracture, "fracture", "mode", "Mode", " ", 0.f, 10.f, 1.f, "Mosaic|Cloud|Cascade|Shards|Orbit|Bloom|Fracture|Arp|Reverse|Dust|Freeze" },
+    { BuiltInType::fracture, "fracture", "size", "Size", "ms", 30.f, 1200.f, 260.f },
+    { BuiltInType::fracture, "fracture", "density", "Density", "Hz", 1.f, 32.f, 9.f },
+    { BuiltInType::fracture, "fracture", "position", "Position", "ms", 0.f, 32000.f, 350.f },
+    { BuiltInType::fracture, "fracture", "scatter", "Scatter", "%", 0.f, 100.f, 22.f },
+    { BuiltInType::fracture, "fracture", "pitch", "Pitch", "st", -24.f, 24.f, 0.f },
+    { BuiltInType::fracture, "fracture", "width", "Width", "%", 0.f, 100.f, 76.f },
+    { BuiltInType::fracture, "fracture", "wobble", "Wobble", "%", 0.f, 100.f, 18.f },
+    { BuiltInType::fracture, "fracture", "feedback", "Feedback", "%", 0.f, 85.f, 24.f },
+    { BuiltInType::fracture, "fracture", "filter", "Filter", "Hz", 100.f, 18000.f, 8500.f },
+    { BuiltInType::fracture, "fracture", "reverb", "Reverb", "%", 0.f, 100.f, 28.f },
+    { BuiltInType::fracture, "fracture", "mix", "Mix", "%", 0.f, 100.f, 55.f },
+    { BuiltInType::fracture, "fracture", "hold", "Hold", "", 0.f, 1.f, 0.f },
+    { BuiltInType::fracture, "fracture", "reverse", "Reverse", "", 0.f, 1.f, 0.f },
+    { BuiltInType::fracture, "fracture", "bloom", "Bloom", "", 0.f, 1.f, 0.f },
+    { BuiltInType::fracture, "fracture", "sync", "Sync", " ", 0.f, 2.f, 0.f, "Free|Clock|Host" },
+    { BuiltInType::fracture, "fracture", "tempo", "Tempo", "BPM", 40.f, 240.f, 120.f },
+    { BuiltInType::fracture, "fracture", "division", "Division", " ", 0.f, 4.f, 2.f, "1/4|1/8|1/16|1/32|1/8 triplet" },
+    { BuiltInType::fracture, "fracture", "phrase", "Phrase", " ", 0.f, 4.f, 0.f, "Stop|Record|Play|Overdub|Clear" },
+    { BuiltInType::fracture, "fracture", "level", "Level", "%", 0.f, 100.f, 85.f },
 };
 inline constexpr auto spatialCount=std::size(spatialControls);
 inline bool isSpatial(BuiltInType type) {
-    return type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence;
+    return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture;
 }
 struct SpatialState {
     // Latency is fixed at node construction. Only the message thread changes quality.
     bool detail=false;
+    FractureDisplay fracture;
+    std::atomic<float> hostBpm{0};
     std::atomic<bool> held{false}, momentary{false};
     std::atomic<int> noiseStatus{0};
     std::atomic<float> noiseDb{-120}, suppressionDb{0};

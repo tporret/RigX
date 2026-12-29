@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "squeeze",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Threshold",
+          "value": 0.6
+        },
+        {
+          "id": "Ratio",
+          "value": 0.1578947
+        },
+        {
+          "id": "Attack",
+          "value": 0.19
+        },
+        {
+          "id": "Release",
+          "value": 0.08
+        },
+        {
+          "id": "Makeup",
+          "value": 0.105
+        },
+        {
+          "id": "Mix",
+          "value": 0.38
+        }
+      ]
+    },
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://FNDR BFSR VB Edge WRM2 CAB FREE.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.4375
+        },
+        {
+          "id": "Output",
+          "value": 0.54166667
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.5416667
+        },
+        {
+          "id": "High",
+          "value": 0.5416667
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "fracture",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mode",
+          "value": 0.4
+        },
+        {
+          "id": "size",
+          "value": 0.43589744
+        },
+        {
+          "id": "density",
+          "value": 0.16129032
+        },
+        {
+          "id": "position",
+          "value": 0.00546875
+        },
+        {
+          "id": "scatter",
+          "value": 0.15
+        },
+        {
+          "id": "pitch",
+          "value": 0.25
+        },
+        {
+          "id": "width",
+          "value": 0.96
+        },
+        {
+          "id": "wobble",
+          "value": 0.36
+        },
+        {
+          "id": "feedback",
+          "value": 0.34117647
+        },
+        {
+          "id": "filter",
+          "value": 0.20670391
+        },
+        {
+          "id": "reverb",
+          "value": 0.39
+        },
+        {
+          "id": "mix",
+          "value": 0.53
+        },
+        {
+          "id": "hold",
+          "value": 0.0
+        },
+        {
+          "id": "reverse",
+          "value": 0.0
+        },
+        {
+          "id": "bloom",
+          "value": 0.0
+        },
+        {
+          "id": "sync",
+          "value": 0.0
+        },
+        {
+          "id": "tempo",
+          "value": 0.4
+        },
+        {
+          "id": "division",
+          "value": 0.5
+        },
+        {
+          "id": "phrase",
+          "value": 0.0
+        },
+        {
+          "id": "level",
+          "value": 0.85
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

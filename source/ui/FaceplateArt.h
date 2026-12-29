@@ -17,6 +17,8 @@ struct Finish
 };
 
 inline constexpr Finish finishes[] {
+    {rigx::BuiltInType::fracture, "FRACTURE", "Granular looper", 0xff216986,0xff21183e, Print::prism},
+    {rigx::BuiltInType::patina, "PATINA", "Stereo tape & effects", 0xffd47739,0xff492636, Print::reels},
     {rigx::BuiltInType::gate, "Latch", "Noise gate", 0xff008c89,0xff13304d, Print::steps},
     {rigx::BuiltInType::squeeze, "Squeeze", "Compressor", 0xff3975d6,0xff292354, Print::peaks},
     {rigx::BuiltInType::lift, "Lift", "Tilt boost", 0xffc26b24,0xff58251e, Print::prism},

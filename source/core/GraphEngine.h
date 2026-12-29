@@ -52,6 +52,16 @@ public:
     int getLatencySamples() const noexcept;
     double tailSeconds() const noexcept {
         double seconds=tail.load();
+        auto grains=fractureSlots.load();
+        for(std::size_t i=0;grains;++i,grains>>=1) {
+            if(!(grains&1) || bypassFlags[i].load()) continue;
+            const auto& p=effects[i].spatial.params;
+            if(p[109]>=.5f || p[97]>=.95f || (p[115]>=.25f && p[115]<1.f)) return 1.e9;
+        }
+        auto loops=patinaSlots.load();
+        for(std::size_t i=0;loops;++i,loops>>=1)
+            if((loops&1) && !bypassFlags[i].load() && effects[i].spatial.params[96]>=.5f)
+                return 1.e9;
         auto mask=cloudSlots.load();
         for(std::size_t i=0;mask;++i,mask>>=1) {
             if(!(mask&1) || bypassFlags[i].load()) continue;
@@ -95,7 +105,9 @@ public:
         if(masterOn.exchange(enabled)!=enabled && masterLatencyChanged) masterLatencyChanged();
     }
     Bank<NativeSettings> effects;
-    juce::AudioProcessorParameter* spatialHost[slotCount][spatialCount] {};
+    // Keep the growing automation table off the host thread stack.
+    using HostRow = std::array<juce::AudioProcessorParameter*, spatialCount>;
+    std::unique_ptr<HostRow[]> spatialHost = std::make_unique<HostRow[]>(slotCount);
     Bank<CabinetSettings> cabinets;
     Bank<ReverbIRSettings> reverbs;
     Bank<ModelSettings> models;
@@ -143,7 +155,7 @@ private:
     std::unique_ptr<PluginHostManager> host;
     std::array<HostedEffect*, slotCount> hosted {};
     RoutingPlan plan;
-    std::atomic<std::uint64_t> cloudSlots{0};
+    std::atomic<std::uint64_t> cloudSlots{0}, patinaSlots{0}, fractureSlots{0};
     std::atomic<double> tail { 0 };
     void updateTail();
     juce::Result applyPlan(RoutingPlan, std::size_t changeAt = slotCount, bool restoring = false);

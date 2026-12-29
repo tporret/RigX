@@ -2,6 +2,8 @@
 #include "Performance.h"
 #include "Transpose.h"
 #include "Ethereal.h"
+#include "../dsp/Patina.h"
+#include "../dsp/Fracture.h"
 #include "Silence.h"
 
 namespace rigx
@@ -463,6 +465,7 @@ struct SpatialNode final : SlotProcess
     template<class... Args>
     explicit SpatialNode(SpatialState& s,Args... args) : state(s),dsp(args...) {}
     void prepare(double rate,int block) override {
+        if constexpr(Offset==97) dsp.display=&state.fracture;
         dsp.prepare(rate,block);
         if constexpr(Offset==59) state.held=false;
         if constexpr(Offset==66) {
@@ -474,7 +477,9 @@ struct SpatialNode final : SlotProcess
     double tailSeconds() const noexcept override
     {
         // GraphEngine accounts for automated freeze and smear at query time.
-        if constexpr (Offset==66) return 0;
+        if constexpr (Offset==97) return 240.;
+        else if constexpr (Offset==72) return 160.;
+        else if constexpr (Offset==66) return 0;
         else if constexpr (Offset==59) return 0;
         else if constexpr (Offset==55) return .1;
         else if constexpr (Offset==28) return 0;
@@ -493,6 +498,7 @@ struct SpatialNode final : SlotProcess
         if(audio.getNumChannels()<2) return;
         auto n=size_t(audio.getNumSamples());
         auto params=read(std::make_index_sequence<Count>{});
+        if constexpr (Offset==72 || Offset==97) dsp.hostBpm=state.hostBpm.load();
         if constexpr (Offset==59) if(state.momentary.load()) params.freeze=1;
         dsp.process({audio.getWritePointer(0),n},{audio.getWritePointer(1),n},params);
         if constexpr (Offset==66) {
@@ -653,6 +659,8 @@ std::unique_ptr<SlotProcess> makeNativeEffect(BuiltInType type, NativeSettings& 
         case BuiltInType::crystalsReverseDelay: return std::make_unique<SpatialNode<spatial::CrystalsReverseDelay,20,8>>(s.spatial);
         case BuiltInType::ceiling: return std::make_unique<SpatialNode<spatial::Ceiling,28,3>>(s.spatial);
         case BuiltInType::flux: return std::make_unique<SpatialNode<spatial::Flux,31,12>>(s.spatial);
+        case BuiltInType::fracture: return std::make_unique<SpatialNode<Fracture,97,20>>(s.spatial);
+        case BuiltInType::patina: return std::make_unique<SpatialNode<Patina,72,25>>(s.spatial);
         case BuiltInType::silence: return std::make_unique<SpatialNode<spectral::Silence,66,6>>(s.spatial);
         case BuiltInType::ethereal: return std::make_unique<SpatialNode<spectral::Ethereal,59,7>>(s.spatial);
         case BuiltInType::transpose:

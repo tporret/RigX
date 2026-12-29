@@ -1,6 +1,8 @@
 #include "ui/RigTemplates.h"
 #include "PluginProcessor.h"
 #include "StereoSTFT.h"
+#include "../source/dsp/Patina.h"
+#include "../source/dsp/Fracture.h"
 #include "ui/MainComponent.h"
 #include "ui/FaceplateArt.h"
 #include <cmath>
@@ -1855,6 +1857,170 @@ int silenceRoutingTest()
     return 0;
 }
 
+int fractureTest()
+{
+    using namespace rigx;
+    Fracture dsp;
+    FractureDisplay display;
+    dsp.display=&display;
+    std::array<float,127> l{},r{};
+    for(int rate:{44100,48000,96000}) {
+        dsp.prepare(rate,127);
+        Fracture::Params p{0,180,12,140,12,0,65,15,15,8000,20,100,0,0,0,0,120,2,0,100};
+        for(int mode=0;mode<11;++mode) {
+            dsp.reset();
+            p[0]=float(mode);
+            float peak=0;
+            for(int n=0;n<rate;n+=127) {
+                for(int j=0;j<127;++j) { l[j]=.25f*std::sin(.054f*(n+j)); r[j]=-l[j]; }
+                if(!allocationChecked([&]{dsp.process(l,r,p);})) return 1;
+                for(int j=0;j<127;++j) {
+                    if(!std::isfinite(l[j]) || !std::isfinite(r[j])) return 2;
+                    peak=std::max(peak,std::abs(l[j]));
+                }
+            }
+            if(peak<.001f || peak>3) return 3;
+        }
+        p[0]=1; p[12]=1;
+        int head=display.head;
+        for(int n=0;n<rate;n+=127) { l.fill(0); r.fill(0); dsp.process(l,r,p); }
+        if(head!=display.head) return 4;
+        dsp.reset();
+        p[11]=p[12]=0;
+        auto run=[&](int command,float level) {
+            p[18]=float(command);
+            l.fill(level); r.fill(-level);
+            dsp.process(l,r,p);
+        };
+        for(int i=0;i<40;++i) run(1,.2f);
+        for(int i=0;i<5;++i) run(2,0);
+        if(l.back()!=.2f || r.back()!=-.2f) return 5;
+        for(int i=0;i<40;++i) run(3,.1f);
+        for(int i=0;i<5;++i) run(2,0);
+        if(l.back()<.25f || r.back()>-.25f) return 6;
+        run(4,0); run(2,0);
+        if(display.transport!=0 || l.back()!=0) return 7;
+        if(rate==44100) {
+            // Cross the history wrap and auto-close the 60-second phrase.
+            p[15]=2; dsp.hostBpm=123; p[17]=4;
+            for(int n=0;n<rate*60;n+=127) run(1,.1f);
+            if(display.transport!=2 || display.head<80) return 16;
+            for(int n=0;n<10;++n) run(1,0);
+            if(std::abs(l.back()-.1f)>.0001f) return 17;
+        }
+    }
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,64);
+    auto& graph=processor.getGraphEngine();
+    RigXAudioProcessorEditor editor(processor);
+    auto* library=findWidget<PresetBrowser>(editor);
+    auto* chain=findWidget<SignalChainView>(editor);
+    if(!library || !chain) return 8;
+    chain->select(0);
+    constexpr auto type=BuiltInType::fracture;
+    for(size_t i=0;i<library->items.size();++i)
+        if(library->items[i].type==type) library->activate(int(i));
+    if(chain->title(0)!="FRACTURE" || !findWidget<juce::Slider>(editor,"Scatter")) return 9;
+    auto controls=RigSerializer::bindings(graph,0,type,nullptr);
+    if(controls.size()!=20 || graph.getLatencySamples()!=0) return 10;
+    for(auto& c:controls) if(!c.automation) return 11;
+    controls[12].write(1);
+    if(graph.tailSeconds()<1.e8) return 12;
+    controls[12].write(0);
+    controls[0].write(.7f);
+    controls[4].write(.375f);
+    controls[18].write(.25f);
+    juce::var snapshot;
+    Render other;
+    other.graph.prepareToPlay(48000,64);
+    if(!loaded(RigSerializer::capture(graph,snapshot)) ||
+       !loaded(RigSerializer::restore(snapshot,other.graph)) ||
+       other.graph.getSlots()[0].type!=type) return 13;
+    auto restored=RigSerializer::bindings(other.graph,0,type,nullptr);
+    if(restored.size()!=controls.size() || restored[18].read()!=0) return 14;
+    controls[18].write(0);
+    for(size_t i=0;i<controls.size();++i)
+        if(std::abs(controls[i].read()-restored[i].read())>.00001f) return 15;
+    return 0;
+}
+
+int patinaTest()
+{
+    using namespace rigx;
+    Patina dsp;
+    for(int rate:{44100,48000,96000}) {
+        dsp.prepare(rate,128);
+        Patina::Params p{};
+        p[19]=100; p[20]=120;
+        std::array<float,128> l{},r{};
+        auto run=[&](float level) {
+            l.fill(level); r.fill(-level);
+            dsp.process(l,r,p);
+        };
+        for(int n=0;n<100;++n) run(.25f);
+        if(l.back()!=.25f || r.back()!=-.25f) return 13;
+        p[24]=1;
+        for(int n=0;n<10;++n) run(0);
+        if(l.back()!=.25f || r.back()!=-.25f) return 14;
+        p[24]=0;
+        run(0);
+        if(l.back()!=0 || r.back()!=0) return 15;
+        p[0]=3; p[1]=p[2]=p[3]=100; p[19]=0; p[23]=1;
+        for(int n=0;n<100;++n) run(.1f);
+        p[19]=100; p[23]=2;
+        for(int n=0;n<100;++n) run(.1f);
+        if(std::abs(l.back()-.1f)>.001f) return 16;
+        p[23]=0;
+        for(int n=0;n<100;++n) run(.1f);
+        if(l.back()<.4f) return 17;
+    }
+    constexpr auto type=BuiltInType::patina;
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,64);
+    auto& g=processor.getGraphEngine();
+    RigXAudioProcessorEditor editor(processor);
+    auto* library=findWidget<PresetBrowser>(editor);
+    auto* chain=findWidget<SignalChainView>(editor);
+    if(!library || !chain) return 1;
+    chain->select(0);
+    for(size_t i=0;i<library->items.size();++i)
+        if(library->items[i].type==type) library->activate(int(i));
+    if(chain->title(0)!="PATINA" || !findWidget<juce::Slider>(editor,"Wear")) return 2;
+    auto controls=RigSerializer::bindings(g,0,type,nullptr);
+    if(controls.size()!=25 || g.getLatencySamples()!=0) return 3;
+    for(auto& c:controls) if(!c.automation) return 4;
+    juce::AudioBuffer<float> audio(2,64);
+    juce::MidiBuffer midi;
+    for(int order=0;order<24;++order) {
+        controls[16].write(float(order)/23);
+        for(int j:{0,4,8,12}) controls[j].write(float(1+order%5)/5);
+        for(int n=0;n<160;++n) {
+            for(int i=0;i<64;++i) {
+                float x=.24f*std::sin(.036f*(64*n+i));
+                audio.setSample(0,i,x); audio.setSample(1,i,-x);
+            }
+            if(!allocationChecked([&]{g.processBlock(audio,midi);})) return 5;
+            for(int c=0;c<2;++c) for(int i=0;i<64;++i)
+                if(!std::isfinite(audio.getSample(c,i)) || std::abs(audio.getSample(c,i))>4) return 6;
+        }
+    }
+    controls[24].write(1);
+    if(g.tailSeconds()<1.e8) return 7;
+    controls[24].write(0);
+    if(g.tailSeconds()>1.e8) return 8;
+    juce::TemporaryFile file(".rigx");
+    if(!loaded(RigSerializer::save(file.getFile(),g))) return 9;
+    Render other;
+    other.graph.prepareToPlay(48000,64);
+    if(!loaded(RigSerializer::restore(juce::JSON::parse(file.getFile()),other.graph))
+        || other.graph.getSlots()[0].type!=type) return 10;
+    auto restored=RigSerializer::bindings(other.graph,0,type,nullptr);
+    if(controls.size()!=restored.size()) return 11;
+    for(size_t i=0;i<controls.size();++i)
+        if(std::abs(controls[i].read()-restored[i].read())>1.e-5f) return 12;
+    return 0;
+}
+
 int etherealTest()
 {
     using namespace rigx;
@@ -2426,6 +2592,8 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-pitch") return tunerPitchTest();
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-editor") return tunerEditorTest();
     if (argc == 2 && std::string_view(argv[1]) == "--silence") return silenceRoutingTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--fracture") return fractureTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--patina") return patinaTest();
     if (argc == 2 && std::string_view(argv[1]) == "--ethereal") return etherealTest();
     if (argc == 2 && std::string_view(argv[1]) == "--transpose") return transposeTest();
     if (argc == 2 && std::string_view(argv[1]) == "--spectral-pdc") return spectralPdcTest();

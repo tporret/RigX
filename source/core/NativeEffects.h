@@ -34,7 +34,9 @@ inline constexpr NativeEffect nativeEffects[] {
     { BuiltInType::nebula, "Nebula", "Delay", 0xff8455af },
     { BuiltInType::transpose, "Transpose", "Utility", 0xff276e94 },
     { BuiltInType::ethereal, "Ethereal", "Reverb", 0xff514687 },
-    { BuiltInType::silence, "Silence", "Dynamics", 0xff305b61 }
+    { BuiltInType::silence, "Silence", "Dynamics", 0xff305b61 },
+    { BuiltInType::patina, "PATINA", "Mod", 0xffbb6335 },
+    { BuiltInType::fracture, "FRACTURE", "Delay", 0xff397eb0 }
 };
 // Graph-owned singleton, separate from the per-slot effect factory.
 inline constexpr NativeEffect looperInfo { BuiltInType::looper, "Pre-Amp Looper", "Utility", 0xff28887d };

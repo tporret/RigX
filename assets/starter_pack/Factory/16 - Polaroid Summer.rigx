@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "squeeze",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Threshold",
+          "value": 0.6
+        },
+        {
+          "id": "Ratio",
+          "value": 0.1578947
+        },
+        {
+          "id": "Attack",
+          "value": 0.19
+        },
+        {
+          "id": "Release",
+          "value": 0.08
+        },
+        {
+          "id": "Makeup",
+          "value": 0.105
+        },
+        {
+          "id": "Mix",
+          "value": 0.56
+        }
+      ]
+    },
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://Fender Twin Reverb Clean - SM57 KSM137.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.5625
+        },
+        {
+          "id": "Output",
+          "value": 0.58333333
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.4166667
+        },
+        {
+          "id": "High",
+          "value": 0.5833333
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "patina",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "character",
+          "value": 0.4
+        },
+        {
+          "id": "gain",
+          "value": 0.22
+        },
+        {
+          "id": "tone",
+          "value": 0.74
+        },
+        {
+          "id": "blend",
+          "value": 0.52
+        },
+        {
+          "id": "motion",
+          "value": 0.2
+        },
+        {
+          "id": "rate",
+          "value": 0.19
+        },
+        {
+          "id": "depth",
+          "value": 0.31
+        },
+        {
+          "id": "width",
+          "value": 0.8
+        },
+        {
+          "id": "space",
+          "value": 0.2
+        },
+        {
+          "id": "time",
+          "value": 0.13
+        },
+        {
+          "id": "decay",
+          "value": 0.26
+        },
+        {
+          "id": "send",
+          "value": 0.19
+        },
+        {
+          "id": "texture",
+          "value": 0.2
+        },
+        {
+          "id": "wear",
+          "value": 0.66
+        },
+        {
+          "id": "flutter",
+          "value": 0.43
+        },
+        {
+          "id": "amount",
+          "value": 0.68
+        },
+        {
+          "id": "order",
+          "value": 0.0
+        },
+        {
+          "id": "drift",
+          "value": 0.46
+        },
+        {
+          "id": "age",
+          "value": 0.55
+        },
+        {
+          "id": "mix",
+          "value": 0.76
+        },
+        {
+          "id": "tempo",
+          "value": 0.4
+        },
+        {
+          "id": "sync",
+          "value": 0.0
+        },
+        {
+          "id": "tap",
+          "value": 0.0
+        },
+        {
+          "id": "gesture",
+          "value": 0.0
+        },
+        {
+          "id": "capture",
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

@@ -308,6 +308,14 @@ void GraphEngine::updateTail()
     for(std::size_t i=0;i<plan.count;++i)
         if(slots[i].type==BuiltInType::ethereal) clouds|=std::uint64_t{1}<<i;
     cloudSlots=clouds;
+    std::uint64_t loops=0;
+    for(std::size_t i=0;i<plan.count;++i)
+        if(slots[i].type==BuiltInType::patina) loops|=std::uint64_t{1}<<i;
+    patinaSlots=loops;
+    std::uint64_t grains=0;
+    for(std::size_t i=0;i<plan.count;++i)
+        if(slots[i].type==BuiltInType::fracture) grains|=std::uint64_t{1}<<i;
+    fractureSlots=grains;
     double total = 0;
     for (std::size_t i = 0; i < plan.count; ++i)
         total += slotNodes[i]->getProcessor()->getTailLengthSeconds();
@@ -477,7 +485,7 @@ juce::Result GraphEngine::selectBuiltIn(std::size_t index, BuiltInType type,
         return juce::Result::fail("Could not replace stereo slot.");
     slots[index].type = type;
     midiLearn.refresh();
-    if(type==BuiltInType::ethereal) updateTail();
+    updateTail();
     slots[index].fileA = a;
     slots[index].fileB = b;
     return juce::Result::ok();

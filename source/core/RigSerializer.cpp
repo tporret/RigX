@@ -299,7 +299,7 @@ namespace
 const juce::StringArray kinds { "empty", "gate", "dualIR", "splitter", "mixer", "nam", "aidax", "hosted",
                                 "squeeze", "lift", "verdant", "riot", "velvet", "contour",
                                 "yellowDrive", "chainsaw", "blueChorus", "dimension", "jetFlange",
-                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb" };
+                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture" };
 
 std::vector<Binding> routingControls(GraphEngine& graph, const RoutingPlan& plan)
 {
@@ -409,6 +409,10 @@ juce::Result RigSerializer::capture(GraphEngine& graph,juce::var& data)
         if (isSpatial(graph.getSlots()[i].type))
         {
             auto& slot=data["slots"][int(i)];
+            // A phrase is transient. Recalling Record or Clear would replace live audio.
+            if(graph.getSlots()[i].type==BuiltInType::fracture)
+                for(auto& param:*slot["parameters"].getArray())
+                    if(param["id"].toString()=="phrase") param.getDynamicObject()->setProperty("value",0.);
             // Capture is a live command. Never start sampling on file/DAW recall.
             if(graph.getSlots()[i].type==BuiltInType::silence)
                 for(auto& param:*slot["parameters"].getArray())

@@ -43,7 +43,7 @@ RigXAudioProcessor::RigXAudioProcessor()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true))
 {
-    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,rigx::spatialCount}})
+    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,72}, {72,97}, {97,rigx::spatialCount}})
     for(size_t s=0;s<rigx::GraphEngine::slotCount;++s)
         for(size_t i=range.first;i<range.second;++i)
         {
@@ -99,6 +99,13 @@ void RigXAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     if (mode == 1 || mode == 2)
         buffer.copyFrom(2 - mode, 0, buffer, mode - 1, 0, n);
     tuner.capture(buffer.getReadPointer(0),buffer.getReadPointer(1),n);
+    float tempo = 0;
+    if (auto* transport = getPlayHead())
+        if (auto position = transport->getPosition())
+            if (auto bpm = position->getBpm())
+                tempo = static_cast<float>(*bpm);
+    for (size_t i=0; i<rigx::GraphEngine::slotCount; ++i)
+        graph.effects[i].spatial.hostBpm.store(tempo, std::memory_order_relaxed);
     graph.processBlock(buffer, midi);
     tuner.monitor(buffer.getWritePointer(0),buffer.getWritePointer(1),n);
     for (int ch=0; ch<2; ++ch) peaks[size_t(ch+2)].push(buffer.getMagnitude(ch,0,n));
