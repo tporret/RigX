@@ -1,4 +1,5 @@
 #include "ui/RigTemplates.h"
+#include "ui/PedalPresets.h"
 #include "PluginProcessor.h"
 #include "StereoSTFT.h"
 #include "../source/dsp/Patina.h"
@@ -1857,6 +1858,81 @@ int silenceRoutingTest()
     return 0;
 }
 
+int pedalToolsTest()
+{
+    using namespace rigx;
+    using T=BuiltInType;
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,128);
+    auto& graph=processor.getGraphEngine();
+    std::vector<T> types{T::gate,T::nam,T::aidax,T::dualIR,T::namPedal,T::irReverb};
+    for(auto& fx:nativeEffects) types.push_back(fx.type);
+    for(auto type:types) {
+        auto controls=RigSerializer::bindings(graph,0,type,nullptr);
+        auto defaults=RigSerializer::defaults(graph,0,type,nullptr);
+        if(defaults.size()!=controls.size() || pedalPresets(type).size()!=(type==T::bigSqueeze?4u:2u)) return 1;
+        for(const auto& patch:pedalPresets(type))
+            for(const auto& [key,x]:patch.changes) {
+                auto it=std::find_if(controls.begin(),controls.end(),[&](auto& c){return c.id==key;});
+                if(it==controls.end() || !(it->fromNumber(x)>=0 && it->fromNumber(x)<=1)) {
+                    std::cerr<<patch.name<<" "<<key<<std::endl; return 2;
+                }
+            }
+    }
+    if(!loaded(graph.selectBuiltIn(0,T::squeeze))) return 3;
+    BlockFaceplateView view(graph);
+    int edits=0;
+    view.beforeEdit=[&]{++edits;};
+    view.setSize(975,295);
+    view.showSlot(0,"Squeeze");
+    auto* a=findWidget<juce::TextButton>(view,"Pedal A");
+    auto* b=findWidget<juce::TextButton>(view,"Pedal B");
+    auto* copy=findWidget<juce::TextButton>(view,"Copy pedal settings");
+    auto* menu=findWidget<juce::ComboBox>(view,"Pedal presets");
+    auto* knob=findWidget<juce::Slider>(view,"Threshold");
+    auto* field=findWidget<juce::TextEditor>(view,"Threshold value");
+    if(!a || !b || !copy || !menu || !knob || !field || !menu->isVisible()) return 4;
+    auto& comp=graph.effects[0].squeeze;
+    auto event=[&](int flags,int clicks,float x) {
+        return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),{x,0},
+            juce::ModifierKeys(flags|juce::ModifierKeys::leftButtonModifier),1,0,0,0,0,
+            knob,knob,{}, {0,0},{},clicks,x!=0);
+    };
+    knob->mouseDoubleClick(event(0,2,0));
+    if(!field->isVisible()) return 5;
+    field->setText("-31.25",false); field->onReturnKey();
+    if(std::abs(comp.threshold+31.25f)>.001f) return 6;
+    knob->mouseDown(event(juce::ModifierKeys::shiftModifier,1,0));
+    knob->mouseDrag(event(juce::ModifierKeys::shiftModifier,1,16));
+    knob->mouseUp(event(0,1,16));
+    if(std::abs(comp.threshold+30.65f)>.001f) return 7;
+    knob->mouseDown(event(juce::ModifierKeys::ctrlModifier,1,0));
+    if(std::abs(comp.threshold+20)>.001f) return 8;
+    b->onClick();
+    edits=0;
+    menu->setSelectedId(3,juce::sendNotificationSync);
+    if(edits!=1 || std::abs(comp.ratio-6)>.001f) return 9;
+    a->onClick();
+    if(std::abs(comp.ratio-4)>.001f) return 10;
+    b->onClick(); copy->onClick(); a->onClick();
+    if(std::abs(comp.ratio-6)>.001f) return 11;
+    auto* monitor=graph.pedalMonitor(0);
+    juce::AudioBuffer<float> audio(2,128);
+    juce::MidiBuffer midi;
+    for(int n=0;n<8;++n) {
+        for(int j=0;j<128;++j) {
+            float x=.7f*std::sin(.07f*(n*128+j));
+            audio.setSample(0,j,x); audio.setSample(1,j,-x);
+        }
+        if(!allocationChecked([&]{graph.processBlock(audio,midi);})) return 12;
+    }
+    if(!monitor || monitor->state!=PedalMonitor::ready || monitor->rate!=48000 ||
+       graph.effects[0].spatial.reduction<=0) return 13;
+    view.sync();
+    if(!checkEditorImage(view)) return 14;
+    return 0;
+}
+
 int bigSqueezeTest()
 {
     using namespace rigx;
@@ -1868,13 +1944,13 @@ int bigSqueezeTest()
     juce::AudioBuffer<float> audio(2,128);
     for(int rate:{44100,48000,96000}) {
         // Integer cycles over the last half second isolate each component.
-        auto measure=[&](double bass,double treble) {
+        auto measure=[&](double bass,double treble,double bassLevel=.5) {
             node->prepare(rate,128);
             std::array<double,4> bins{};
             for(int start=0;start<rate;start+=128) {
                 for(int j=0;j<128;++j) {
                     double phase=juce::MathConstants<double>::twoPi*(start+j)/rate;
-                    float x=float(.5*std::sin(phase*bass)+.08*std::sin(phase*treble));
+                    float x=float(bassLevel*std::sin(phase*bass)+.08*std::sin(phase*treble));
                     audio.setSample(0,j,x); audio.setSample(1,j,-.5f*x);
                 }
                 if(!allocationChecked([&]{node->process(audio);})) return std::array<double,2>{};
@@ -1901,6 +1977,46 @@ int bigSqueezeTest()
         state.set(bigSqueezeStart+17,0);
         auto dry=measure(160,2400);
         if(std::abs(dry[0]-.5)>.0001 || std::abs(dry[1]-.08)>.0001) return 5;
+        auto extra=[&](size_t n,float v){state.set(squeezeExtras+n,v);};
+        state.set(bigSqueezeStart+17,1);
+        extra(0,3.f/60);
+        auto limited=measure(80,6000);
+        if(limited[0]<.35 || limited[0]>.39 || state.bandReduction[0]>3.001f) return 13;
+        extra(3,1); // bypass the low band without muting it
+        auto bypass=measure(80,6000);
+        if(std::abs(bypass[0]-.5)>.001 || state.bandReduction[0]!=0) return 14;
+        extra(2,1);
+        auto solo=measure(80,6000);
+        if(solo[0]<.45 || solo[1]>.001) return 15;
+        extra(10,1);
+        auto pair=measure(80,6000);
+        if(pair[0]<.45 || pair[1]<.075) return 16;
+        extra(10,0); extra(2,0);
+        extra(12,1);
+        auto null=measure(80,6000);
+        if(null[0]>.0001 || null[1]>.0001) return 17;
+        extra(3,0); extra(0,1);
+        auto removed=measure(80,6000);
+        if(std::abs(removed[0]+wet[0]-.5)>.001 || removed[1]>.0001) return 18;
+        extra(12,0); extra(1,1);
+        auto quiet=measure(80,6000,.01);
+        if(quiet[0]<.025 || quiet[0]>.04 || state.bandReduction[0]<-12.001f) return 19;
+        extra(0,3.f/60);
+        auto lifted=measure(80,6000,.01);
+        if(lifted[0]<.013 || lifted[0]>.0142) return 20;
+        extra(0,1);
+        auto floor=measure(80,6000,0);
+        std::cout<<"floor component "<<floor[0]<<" gain "<<state.bandReduction[0].load()<<std::endl;
+        // The high tone's onset excites the low filter. Allow its 105 ms
+        // release to decay below 0.01 dB and check for actual low-band leakage.
+        if(floor[0]>.00001 || std::abs(state.bandReduction[0].load())>.01f) return 27;
+        node->resetTail();
+        audio.clear();
+        node->process(audio);
+        if(audio.getMagnitude(0,128)!=0 || state.bandReduction[0]!=0) return 29;
+        auto loud=measure(80,6000);
+        if(std::abs(loud[0]-.5)>.001) return 21;
+        extra(0,1); extra(1,0);
     }
     RigXAudioProcessor processor;
     processor.prepareToPlay(48000,64);
@@ -1914,7 +2030,39 @@ int bigSqueezeTest()
         if(library->items[i].type==type) library->activate(int(i));
     if(chain->title(0)!="Big Squeeze" || !findWidget<juce::Slider>(editor,"Low Ratio")) return 7;
     auto controls=RigSerializer::bindings(graph,0,type,nullptr);
-    if(controls.size()!=19) return 8;
+    if(controls.size()!=32 || !findWidget<juce::TextButton>(editor,"Low Solo") ||
+       !findWidget<juce::TextButton>(editor,"High Upward") ||
+       !findWidget<juce::TextButton>(editor,"Delta")) return 8;
+    auto* panel=findWidget<BlockFaceplateView>(editor);
+    if(!panel) return 22;
+    juce::AudioBuffer<float> tone(2,64);
+    juce::MidiBuffer cc;
+    for(int n=0;n<64;++n) {
+        for(int j=0;j<64;++j) {
+            float t=float(n*64+j)/48000;
+            float x=.45f*std::sin(502.65f*t)+.19f*std::sin(2764.6f*t)+.09f*std::sin(27017.7f*t);
+            tone.setSample(0,j,x); tone.setSample(1,j,-x);
+        }
+        graph.processBlock(tone,cc);
+    }
+    panel->sync();
+    if(!checkEditorImage(*panel)) return 22;
+    auto* presets=findWidget<juce::ComboBox>(*panel,"Pedal presets");
+    if(!presets) return 28;
+    auto* toolbar=presets->getParentComponent();
+    // Sweep the spectrum to locate the low handle, then drag it right.
+    auto mouse=[&](int x) {
+        return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),{float(x),16.f},
+            juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier),1,0,0,0,0,
+            toolbar,toolbar,{}, {float(x),16.f},{},1,false);
+    };
+    const float original=controls[0].read();
+    for(int x=330;x<toolbar->getWidth()-20 && controls[0].read()==original;x+=8) {
+        toolbar->mouseDown(mouse(x));
+        toolbar->mouseDrag(mouse(x+20));
+        toolbar->mouseUp(mouse(x+20));
+    }
+    if(controls[0].read()<=original) return 28;
     for(auto& c:controls) {
         if(!c.automation) return 9;
         c.automation->setValue(.375f);
@@ -1926,8 +2074,23 @@ int bigSqueezeTest()
        !loaded(RigSerializer::restore(snapshot,other.graph)) ||
        other.graph.getSlots()[0].type!=type) return 10;
     auto restored=RigSerializer::bindings(other.graph,0,type,nullptr);
-    if(restored.size()!=19) return 11;
-    for(auto& c:restored) if(c.read()!=.375f) return 12;
+    if(restored.size()!=32) return 11;
+    for(size_t i=0;i<restored.size();++i)
+        if(restored[i].read()!=(i>=19 && restored[i].type=="toggle"?0.f:.375f)) return 12;
+    // Restore a v0.5.0 file into a slot with audition switches still active.
+    auto legacy=RigSerializer::snapshot(graph);
+    auto slot=legacy["slots"][0];
+    auto& entries=*slot["parameters"].getArray();
+    entries.removeRange(19,entries.size()-19);
+    for(size_t i=19;i<restored.size();++i) restored[i].write(1);
+    if(!loaded(RigSerializer::restore(legacy,other.graph)) || entries.size()!=19) return 23;
+    for(size_t i=19;i<restored.size();++i)
+        if(restored[i].read()!=spatialControls[bigSqueezeStart+i].normal()) return 24;
+    slot.getDynamicObject()->setProperty("stateBase64",juce::Base64::toBase64(juce::JSON::toString(slot["parameters"],true)));
+    if(!loaded(RigSerializer::restore(legacy,other.graph))) return 25;
+    slot.getDynamicObject()->removeProperty("stateBase64");
+    entries.removeLast();
+    if(RigSerializer::restore(legacy,other.graph).wasOk()) return 26;
     return 0;
 }
 
@@ -2666,6 +2829,7 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-pitch") return tunerPitchTest();
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-editor") return tunerEditorTest();
     if (argc == 2 && std::string_view(argv[1]) == "--silence") return silenceRoutingTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--pedal-tools") return pedalToolsTest();
     if (argc == 2 && std::string_view(argv[1]) == "--big-squeeze") return bigSqueezeTest();
     if (argc == 2 && std::string_view(argv[1]) == "--fracture") return fractureTest();
     if (argc == 2 && std::string_view(argv[1]) == "--patina") return patinaTest();

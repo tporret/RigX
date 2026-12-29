@@ -3,7 +3,17 @@
 
 namespace rigx
 {
-std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, BuiltInType type, HostedEffect* fx, int width)
+namespace {
+struct FactoryValues {
+    NativeSettings effects;
+    GateSettings gate;
+    CabinetSettings cab;
+    ReverbIRSettings verb;
+    ModelSettings model;
+    RoutingSettings routing;
+};
+std::vector<Binding> collectBindings(GraphEngine& graph, std::size_t i, BuiltInType type,
+                                     HostedEffect* fx, int width, FactoryValues* initial)
 {
     std::vector<Binding> list;
     if (fx)
@@ -39,7 +49,8 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
         list.push_back({ label, label, "knob", {},
             [=, &value] { return juce::jlimit(0.f, 1.f, (value.load() - lo) / (hi - lo)); },
             [=, &value](float v) { value = lo + v * (hi - lo); },
-            [unit, &value] { return juce::String(value.load(), 2) + unit; } });
+            [unit, &value] { return juce::String(value.load(), 2) + unit; }, nullptr,
+            [lo,hi](float x){return (x-lo)/(hi-lo);} });
     };
     auto toggle = [&](juce::String label, std::atomic<bool>& value)
     {
@@ -51,7 +62,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     if (type == BuiltInType::splitter || type == BuiltInType::mixer)
     {
         const auto group = (i - GraphEngine::splitPosition) / 2;
-        auto& settings = graph.groups.at(group);
+        auto& settings = initial ? initial->routing : graph.groups.at(group);
         if (! width)
             width = graph.routing().branches[group];
         if (type == BuiltInType::splitter && width == 2)
@@ -107,7 +118,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     }
     if (nativeEffect(type))
     {
-        auto& s = graph.effects[i];
+        auto& s = initial ? initial->effects : graph.effects[i];
         if (isSpatial(type))
         {
             auto& state=s.spatial;
@@ -119,7 +130,11 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
                     [&state,j] { return state.params[j].load(); },
                     [&state,j](float v) { state.set(j,v); },
                     [&state,j] { return spatialControls[j].text(state.params[j],state.wide()); },
-                    graph.spatialHost[i][j]});
+                    graph.spatialHost[i][j], [&state,j](float x) {
+                        const auto& c=spatialControls[j];
+                        const auto lo=c.value(0,state.wide());
+                        return (x-lo)/(c.value(1,state.wide())-lo);
+                    }});
             }
             if(type==BuiltInType::transpose)
                 list.push_back({"quality","Quality","selector",{"Live 1024","Detail 2048"},
@@ -194,6 +209,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
             auto& d = s.bucketDelay;
             knob("Repeat Rate", d.time, 0, 1, "");
             list.back().display = [&d] { return juce::String(d.milliseconds(), 1) + " ms"; };
+            list.back().normalise=[&d](float x){return (x-20)/(d.extended?580.f:280.f);};
             knob("Intensity", d.feedback, 0, 0.9f, "");
             knob("Echo", d.mix, 0, 1, "");
             toggle("Range", d.extended);
@@ -212,7 +228,8 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
                 list.push_back({ label, label, "knob", {},
                     [&b] { return std::log10(b.hz / 20.f) / 3; },
                     [&b](float v) { b.hz = 20 * std::pow(1000.f, v); },
-                    [&b] { return juce::String(b.hz.load(), 1) + " Hz"; } });
+                    [&b] { return juce::String(b.hz.load(), 1) + " Hz"; }, nullptr,
+                    [](float x){return std::log10(x/20.f)/3;} });
                 knob(prefix + "Gain", b.gain, -18, 18, " dB");
                 knob(prefix + "Q", b.q, 0.3f, 8, "");
             }
@@ -240,7 +257,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     }
     if (type == BuiltInType::gate)
     {
-        auto& g = graph.gates[i];
+        auto& g = initial ? initial->gate : graph.gates[i];
         knob("Threshold", g.thresholdDb, -100, 0, " dB");
         knob("Attack", g.attackMs, 0, 100, " ms");
         knob("Hold", g.holdMs, 0, 5000, " ms");
@@ -251,7 +268,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     }
     if (type == BuiltInType::namPedal)
     {
-        auto& m=graph.models[i];
+        auto& m= initial ? initial->model : graph.models[i];
         knob("Drive",m.drive,-24,24," dB");
         knob("Low",m.bass,-12,12," dB");
         knob("High",m.treble,-12,12," dB");
@@ -260,7 +277,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     }
     if (type == BuiltInType::irReverb)
     {
-        auto& v=graph.reverbs[i];
+        auto& v= initial ? initial->verb : graph.reverbs[i];
         knob("Input",v.input,-24,12," dB");
         knob("Pre-delay",v.delay,0,250," ms");
         knob("Decay",v.decay,0,1,"");
@@ -271,7 +288,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     }
     if (type == BuiltInType::dualIR)
     {
-        auto& cab = graph.cabinets[i];
+        auto& cab = initial ? initial->cab : graph.cabinets[i];
         knob("Blend", cab.blend, 0, 1, "");
         toggle("Invert A", cab.invertA);
         toggle("Invert B", cab.invertB);
@@ -283,7 +300,7 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     }
     if (type == BuiltInType::nam || type == BuiltInType::aidax)
     {
-        auto& m = graph.models[i];
+        auto& m = initial ? initial->model : graph.models[i];
         knob("Input", m.inputDb, -24, 24, " dB");
         knob("Output", m.outputDb, -24, 24, " dB");
         knob("Interface", m.interfaceDbu, -24, 36, " dBu");
@@ -293,6 +310,27 @@ std::vector<Binding> RigSerializer::bindings(GraphEngine& graph, std::size_t i, 
     }
     return list;
 }
+} // namespace
+
+std::vector<Binding> RigSerializer::bindings(GraphEngine& graph,size_t i,BuiltInType type,HostedEffect* fx,int width)
+{
+    return collectBindings(graph,i,type,fx,width,nullptr);
+}
+
+std::vector<float> RigSerializer::defaults(GraphEngine& graph,size_t i,BuiltInType type,HostedEffect* fx)
+{
+    std::vector<float> values;
+    if(fx) {
+        for(const auto& c:fx->descriptor().controls)
+            values.push_back(fx->parameters()[size_t(c.index)].defaultValue);
+    } else if(type!=BuiltInType::looper) {
+        FactoryValues initial;
+        for(const auto& b:collectBindings(graph,i,type,nullptr,0,&initial))
+            values.push_back(b.read());
+    }
+    return values;
+}
+
 
 namespace
 {
@@ -612,6 +650,17 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
             }
         }
         p.controls = bindings(graph, i, p.type, fx);
+        // Extend a v0.5.0 patch before normal ID, duplicate and completeness checks.
+        // Clone first so an undo snapshot or rig file stays untouched.
+        if(p.type==BuiltInType::bigSqueeze && p.parameters.size()==int(squeezeExtras-bigSqueezeStart)) {
+            p.parameters=p.parameters.clone();
+            for(size_t j=squeezeExtras;j<=squeezeDelta;++j) {
+                auto* entry=new juce::DynamicObject();
+                entry->setProperty("id",spatialControls[j].id);
+                entry->setProperty("value",spatialControls[j].normal());
+                p.parameters.append(juce::var(entry));
+            }
+        }
         if (isSpatial(p.type) && p.parameters.size()!=int(p.controls.size()))
             return juce::Result::fail("Incomplete spatial patch");
         juce::StringArray ids;

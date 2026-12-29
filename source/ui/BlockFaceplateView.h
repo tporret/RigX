@@ -18,6 +18,8 @@ public:
     std::function<void(juce::String)> error;
     std::function<void(size_t,rigx::BuiltInType,juce::File)> loadAsset;
 private:
+    struct Tools;
+    std::unique_ptr<Tools> tools;
     struct Dial;
     struct Group;
     struct Strip;

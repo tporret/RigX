@@ -69,7 +69,7 @@ public:
         {
             auto* p = plugin->getHostedParameter(i);
             params.push_back({ p->getParameterID(), p->getName(128), p->getLabel(), p->getNumSteps(),
-                               p->isBoolean(), p->isMetaParameter() && ! p->isAutomatable() });
+                               p->isBoolean(), p->isMetaParameter() && ! p->isAutomatable(), p->getDefaultValue() });
         }
         return true;
     }

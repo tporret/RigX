@@ -97,7 +97,7 @@ public:
                 const auto range = p.max_value - p.min_value;
                 const int steps = stepped && range < INT_MAX - 1 ? static_cast<int>(range) + 1 : 0;
                 params.push_back({ juce::String(p.id), juce::String::fromUTF8(p.name), {}, steps,
-                                   steps == 2, (p.flags & CLAP_PARAM_IS_READONLY) != 0 });
+                                   steps == 2, (p.flags & CLAP_PARAM_IS_READONLY) != 0, b.normalise(p.default_value) });
             }
         }
         prepare(rate, size);

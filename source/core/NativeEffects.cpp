@@ -36,7 +36,8 @@ struct Pole
 
 struct Squeeze final : SlotProcess
 {
-    explicit Squeeze(const Settings::Compressor& controls) : s(controls) {}
+    explicit Squeeze(Settings& settings) : s(settings.squeeze),meter(settings.spatial.reduction) {}
+    std::atomic<float>& meter;
     const Settings::Compressor& s;
     Ramp threshold, slope, attack, release, makeup, mix;
     float ms = 0, reduction = 0;
@@ -45,7 +46,7 @@ struct Squeeze final : SlotProcess
     void prepare(double rate, int) override
     {
         ms = float(1000 / rate);
-        reduction = 0;
+        reduction = 0; meter=0;
         threshold.prepare(rate, s.threshold);
         slope.prepare(rate, 1 - 1 / s.ratio);
         attack.prepare(rate, coefficient(s.attack));
@@ -77,6 +78,7 @@ struct Squeeze final : SlotProcess
             l[i] *= g;
             r[i] *= g;
         }
+        meter=reduction;
     }
 };
 
@@ -85,19 +87,30 @@ struct BigSqueeze final : SlotProcess
     explicit BigSqueeze(SpatialState& controls) : state(controls) {}
     SpatialState& state;
     juce::dsp::LinkwitzRileyFilter<float> lowSplit, highSplit, alignLow;
-    Ramp lowHz, highHz, mix, output;
+    Ramp lowHz, highHz, mix, output, delta;
     float ms=0, maxHz=0;
     struct Band {
-        Ramp threshold, slope, attack, release, makeup;
-        float reduction=0;
+        Ramp threshold, slope, attack, release, makeup, range, enabled, audible;
+        float reduction=0, envelope=0, meter=0, fall=0;
+        bool upward=false;
         float process(float left,float right,float blend) noexcept {
             const float peak=std::max(std::abs(left),std::abs(right));
-            const float over=juce::Decibels::gainToDecibels(peak)-threshold.getNextValue();
+            // A peak follower keeps upward gain from surging at zero crossings.
+            envelope=std::max(peak,envelope*fall);
+            const float level=juce::Decibels::gainToDecibels(upward?envelope:peak);
+            const float over=(level-threshold.getNextValue())*(upward?-1.f:1.f);
             const float knee=std::max(0.f,over+3);
-            const float target=slope.getNextValue()*(over>=3?over:knee*knee/12);
+            const float amount=slope.getNextValue()*(over>=3 ? over : knee*knee/12);
+            const float limit=range.getNextValue();
+            // Fade the lift out at the noise floor and never boost more than 12 dB.
+            const float lift=std::clamp((level+80.f)/15.f,0.f,1.f);
+            const float target=upward ? -std::min({amount,limit,12.f})*lift : std::min(amount,limit);
             const float a=attack.getNextValue(), b=release.getNextValue();
-            reduction+=(target-reduction)*(target>reduction?a:b);
-            return std::lerp(1.f,gain(makeup.getNextValue()-reduction),blend);
+            reduction+=(target-reduction)*(std::abs(target)>std::abs(reduction)?a:b);
+            reduction=std::clamp(reduction,-std::min(limit,12.f),limit);
+            const float active=enabled.getNextValue();
+            meter=reduction*active;
+            return std::lerp(1.f,gain(makeup.getNextValue()-reduction),blend*active);
         }
     } bands[3];
 
@@ -110,6 +123,9 @@ struct BigSqueeze final : SlotProcess
             if(rate>0) ramp.prepare(rate,x);
             else ramp.setTargetValue(x);
         };
+        set(delta,value(squeezeDelta-bigSqueezeStart));
+        const bool soloed[]={value(21)>.5f,value(25)>.5f,value(29)>.5f};
+        const bool solo=soloed[0] || soloed[1] || soloed[2];
         set(lowHz,std::min(maxHz,value(0)));
         set(highHz,std::min(maxHz,value(1)));
         for(size_t i=0;i<3;++i) {
@@ -120,6 +136,12 @@ struct BigSqueeze final : SlotProcess
             set(b.attack,-std::expm1(-ms/value(j+2)));
             set(b.release,-std::expm1(-ms/value(j+3)));
             set(b.makeup,value(j+4));
+            const auto extra=19+4*i;
+            set(b.range,value(extra));
+            b.upward=value(extra+1)>.5f;
+            set(b.audible,(!solo || soloed[i])?1.f:0.f);
+            set(b.enabled,1-value(extra+3));
+            if(rate>0) b.fall=std::exp(-ms/35.f);
         }
         set(mix,value(17)*.01f);
         set(output,gain(value(18)));
@@ -139,7 +161,7 @@ struct BigSqueeze final : SlotProcess
     void resetTail() noexcept override {
         lowSplit.reset(); highSplit.reset(); alignLow.reset();
         for(int i=0;i<3;++i) {
-            bands[i].reduction=0;
+            bands[i].reduction=bands[i].meter=bands[i].envelope=0;
             state.bandReduction[i]=0;
         }
     }
@@ -165,15 +187,18 @@ struct BigSqueeze final : SlotProcess
             }
             // Blend inside each band so dry and compressed audio stay aligned.
             const float blend=mix.getNextValue(), trim=output.getNextValue();
+            const float listen=delta.getNextValue();
             float left=0,right=0;
             for(int i=0;i<3;++i) {
-                float g=bands[i].process(signal[i][0],signal[i][1],blend);
+                const float wet=bands[i].process(signal[i][0],signal[i][1],blend);
+                // Difference against the phase-matched dry band, before output trim.
+                const float g=bands[i].audible.getNextValue()*std::lerp(wet,1.f-wet,listen);
                 left+=signal[i][0]*g;
                 right+=signal[i][1]*g;
             }
             l[n]=left*trim; r[n]=right*trim;
         }
-        for(int i=0;i<3;++i) state.bandReduction[i]=bands[i].reduction;
+        for(int i=0;i<3;++i) state.bandReduction[i]=bands[i].meter;
     }
 };
 
@@ -744,7 +769,7 @@ std::unique_ptr<SlotProcess> makeNativeEffect(BuiltInType type, NativeSettings& 
 {
     switch (type)
     {
-        case BuiltInType::squeeze: return std::make_unique<Squeeze>(s.squeeze);
+        case BuiltInType::squeeze: return std::make_unique<Squeeze>(s);
         case BuiltInType::lift: return std::make_unique<Lift>(s.lift);
         case BuiltInType::contour: return std::make_unique<Contour>(s.contour);
         case BuiltInType::blueChorus:

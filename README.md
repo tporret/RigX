@@ -126,6 +126,8 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 
 ### Big Squeeze
 
+Drag the crossover markers to adjust the splits. Solo or bypass each band, limit gain reduction with Range, and use upward compression to lift quiet passages. Enable Delta to hear the difference. See [Pedal tools](docs/PEDAL_TOOLS.md) for precision editing, A/B comparisons and presets.
+
 Choose **Library > Dynamics > Big Squeeze** after the amp and cabinet. Alternate open chords with hard palm mutes and adjust Low Threshold until the LOW meter shows about 3 to 6 dB of reduction on the mutes. The default splits are 160 Hz and 2.4 kHz. High Ratio starts at 1:1 so the upper band stays uncompressed.
 
 Each band has its own threshold, ratio, attack, release, makeup gain and stereo-linked gain reduction meter. Set Mix to blend in the uncompressed sound, then use Output to match the bypass level. See the [Big Squeeze guide](docs/BIG_SQUEEZE.md) for crossover and timing tips.

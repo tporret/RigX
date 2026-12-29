@@ -56,6 +56,8 @@ void GateNode::process(juce::AudioBuffer<float>& audio) noexcept
             audio.setSample(ch, i, audio.getSample(ch, i) * c.gain);
         }
     }
+    controls.reductionDb.store(-juce::Decibels::gainToDecibels(
+        std::min(channels[0].gain,channels[1].gain),-90.f),std::memory_order_relaxed);
 }
 
 juce::Result IRLoaderNode::load(const juce::File& a, const juce::File& b)

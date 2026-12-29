@@ -1,8 +1,10 @@
 #include "BlockFaceplateView.h"
 #include "CalibrationPanel.h"
+#include "PedalPresets.h"
 #include "LooperPanel.h"
 #include "FaceplateArt.h"
 #include "CustomLookAndFeel.h"
+#include "PrecisionSlider.h"
 
 using namespace palette;
 
@@ -53,7 +55,7 @@ Place place(rigx::BuiltInType type, const juce::String& label)
             return { any({ "Low", "High" }) ? "Tone" : "Gain", label };
         case T::bigSqueeze:
             if(head=="Low" || head=="Mid" || head=="High") return {head,rest};
-            return {any({"Mix","Output"})?"Master":"Crossover",label};
+            return {any({"Mix","Output","Delta"})?"Master":"Crossover",label};
         case T::squeeze:
             return { any({ "Threshold", "Ratio" }) ? "Compression"
                      : any({ "Attack", "Release" }) ? "Timing" : "Output", label };
@@ -130,11 +132,32 @@ struct BlockFaceplateView::NativeWindow final : juce::DocumentWindow
     BlockFaceplateView& drawer;
 };
 
+namespace {
+template<class Widget>
+struct ResetControl final : Widget {
+    using Widget::Widget;
+    std::function<void()> reset;
+    bool consumed=false;
+    void mouseDown(const juce::MouseEvent& e) override {
+        consumed=e.mods.isCtrlDown() && e.mods.isLeftButtonDown();
+        if(consumed) reset(); else Widget::mouseDown(e);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if(!consumed) Widget::mouseDrag(e);
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if(!consumed) Widget::mouseUp(e);
+        consumed=false;
+    }
+};
+}
+
 struct BlockFaceplateView::Dial final : juce::Component
 {
     Dial(BlockFaceplateView& owner, rigx::Binding binding, const juce::String& shownAs, juce::Colour colour)
         : panel(owner), param(std::move(binding)), caption(shownAs.toUpperCase())
     {
+        button.reset=menu.reset=[this]{ change(factory); };
         setName(param.label);
         setEnabled(bool(param.write));
         if (param.type == "toggle")
@@ -147,6 +170,12 @@ struct BlockFaceplateView::Dial final : juce::Component
             ui::setLook(button, ui::Look::toggle);
             button.onClick = [this] { change(button.getToggleState() ? 1.f : 0.f); };
             cell = 76;
+            if(panel.panelType==rigx::BuiltInType::bigSqueeze) {
+                if(param.id.endsWith("_solo")) button.setTooltip("Hear only the soloed bands. Multiple solos can be combined.");
+                if(param.id.endsWith("_bypass")) button.setTooltip("Pass this band without dynamics or makeup gain.");
+                if(param.id.endsWith("_upward")) button.setTooltip("Lift quiet notes below threshold. Use Ratio above 1:1. Maximum boost 12 dB.");
+                if(param.id=="delta") button.setTooltip("Hear the difference between dry and processed bands. Silence means no change.");
+            }
             if(param.id=="learn" && !panel.bound) {
                 button.setTooltip("Mute strings, latch Learn, then switch it off to keep the profile.");
                 button.setColour(juce::TextButton::buttonOnColourId,gold);
@@ -166,7 +195,9 @@ struct BlockFaceplateView::Dial final : juce::Component
         {
             for (int i = 0; i < param.choices.size(); ++i)
             {
-                auto* key = keys.add(new juce::TextButton(param.choices[i]));
+                auto* key = new ResetControl<juce::TextButton>(param.choices[i]);
+                keys.add(key);
+                key->reset=[this]{ change(factory); };
                 key->setName(param.label + " " + param.choices[i]);
                 key->setColour(juce::TextButton::buttonOnColourId, colour);
                 key->onClick = [this, i] { change(float(i) / float(keys.size() - 1)); };
@@ -192,8 +223,22 @@ struct BlockFaceplateView::Dial final : juce::Component
                 getProperties().set("midiTarget",rigx::MidiLearnEngine::parameter(panel.graph,panel.index,param.id));
             slider.setTitle(param.label);
             slider.setRange(0, 1, param.id=="coarse" && !panel.bound ? 1./48 : 0.);
-            if(!panel.bound && (param.id=="coarse" || param.id=="fine"))
-                slider.setDoubleClickReturnValue(true,.5);
+            slider.resetValue=[this]{ editing=false; change(factory); };
+            slider.enterNumber=[this] {
+                editor.setText(panel.bound ? juce::String(param.read()*100,5) :
+                    value.initialSectionContainingOnly("0123456789.-+"),false);
+                editor.setVisible(true);
+                editor.toFront(true);
+                editor.grabKeyboardFocus();
+                editor.selectAll();
+            };
+            addChildComponent(editor);
+            editor.setName(param.label+" value");
+            editor.setJustification(juce::Justification::centred);
+            editor.setInputRestrictions(16,"0123456789+.-");
+            editor.onEscapeKey=[this]{ editor.setVisible(false); };
+            editor.onFocusLost=[this]{ if(editor.isVisible()) commitNumber(); };
+            editor.onReturnKey=[this]{ commitNumber(); };
             slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             slider.setSliderStyle(knob ? juce::Slider::RotaryHorizontalVerticalDrag
                                        : juce::Slider::LinearHorizontal);
@@ -201,31 +246,51 @@ struct BlockFaceplateView::Dial final : juce::Component
             slider.setColour(juce::Slider::trackColourId, colour);
             slider.setRepaintsOnMouseActivity(true);
             slider.onDragStart = [this] {
+                moving=true;
                 editing=false;
                 if(param.automation) { dragging=true; param.automation->beginChangeGesture(); }
             };
             slider.onValueChange = [this] { change(float(slider.getValue())); };
             slider.onDragEnd = [this] {
+                moving=false;
                 editing=false;
                 if(dragging) { dragging=false; param.automation->endChangeGesture(); }
             };
             cell = knob ? 104 : 150;
-            slider.setTooltip(param.label);
+            slider.setTooltip(param.label+"  |  Shift-drag: fine  |  Ctrl-click: reset  |  Double-click: "+
+                              (panel.bound?"enter 0-100%":"enter value"));
         }
         sync();
     }
 
-    ~Dial() override { if(momentary) momentary->store(false); }
+    float factory=0;
+    juce::TextEditor editor;
+    void commitNumber() {
+        auto number=editor.getText().trim();
+        editor.setVisible(false);
+        if(number.isEmpty()) return;
+        const auto x=PrecisionSlider::parse(number);
+        if(!x) return;
+        float v=panel.bound ? *x*.01f : param.fromNumber(*x);
+        if(!std::isfinite(v)) return;
+        editing=false;
+        change(juce::jlimit(0.f,1.f,v));
+    }
+    ~Dial() override {
+        editor.onFocusLost=nullptr;
+        if(dragging && param.automation) param.automation->endChangeGesture();
+        if(momentary) momentary->store(false);
+    }
     std::atomic<bool>* momentary=nullptr;
     juce::TextButton hold{"Hold"};
-    bool dragging=false;
-    void change(float v)
+    bool dragging=false, moving=false;
+    void change(float v, bool batch=false)
     {
         if (! param.write || panel.graph.hostedEffect(panel.index) != panel.bound)
             return;
-        if (! editing)
+        if (!batch && !editing && panel.beforeEdit)
             panel.beforeEdit();
-        editing = slider.isMouseButtonDown();
+        editing = moving;
         if(!panel.bound && param.id=="Interface") panel.graph.models[panel.index].profileId.clear();
         // Treat the Learn latch and the switch to profile mode as one undo edit.
         if(!panel.bound && param.id=="learn" && v>=.5f) {
@@ -270,6 +335,7 @@ struct BlockFaceplateView::Dial final : juce::Component
     {
         const auto area = getLocalBounds().withTrimmedTop(16).withTrimmedBottom(18);
         const int size = std::min({ 98, area.getWidth() - 4, area.getHeight() });
+        editor.setBounds(area.withSizeKeepingCentre(getWidth()-6,26));
         slider.setBounds(slider.isRotary() ? area.withSizeKeepingCentre(size, size)
                                            : area.withSizeKeepingCentre(getWidth() - 14, 24));
         button.setBounds(area.withSizeKeepingCentre(40, 24).translated(0,momentary?-14:0));
@@ -299,12 +365,281 @@ struct BlockFaceplateView::Dial final : juce::Component
     BlockFaceplateView& panel;
     rigx::Binding param;
     juce::String caption, value;
-    juce::Slider slider;
-    juce::TextButton button { "I/O" };
+    PrecisionSlider slider;
+    ResetControl<juce::TextButton> button { "I/O" };
     juce::OwnedArray<juce::TextButton> keys;
-    juce::ComboBox menu;
+    ResetControl<juce::ComboBox> menu;
     int cell = 80;
     bool editing = false;
+};
+
+struct BlockFaceplateView::Tools final : juce::Component
+{
+    using T=rigx::BuiltInType;
+    BlockFaceplateView& owner;
+    juce::TextButton a{"A"}, b{"B"}, copy{"A > B"};
+    juce::ComboBox menu;
+    std::vector<rigx::PedalPreset> patches;
+    std::vector<float> lastPatch;
+    juce::dsp::FFT fft{10};
+    std::array<float,2048> work{};
+    std::array<float,48> bars{};
+    juce::Rectangle<int> meter;
+    float reduction=0;
+    bool showGR=false;
+    int draggingSplit=-1;
+    juce::Rectangle<int> spectrum;
+    static juce::Colour bandColour(int i) {
+        return i==0?gold:i==1?mint:juce::Colour(0xff96bcff);
+    }
+    float splitHz(int i) const {
+        auto& spec=rigx::spatialControls[rigx::bigSqueezeStart+size_t(i)];
+        return spec.value(owner.controls[size_t(i)]->param.read(),false);
+    }
+    float marker(int i) const {
+        return spectrum.getX()+spectrum.getWidth()*std::log(splitHz(i)/40.f)/std::log(500.f);
+    }
+    int hit(int x,int y) const {
+        if(owner.panelType!=T::bigSqueeze || owner.controls.size()<2 || !spectrum.contains(x,y)) return -1;
+        int i=std::abs(marker(0)-x)<std::abs(marker(1)-x)?0:1;
+        return std::abs(marker(i)-x)<=12 ? i : -1;
+    }
+    void mouseMove(const juce::MouseEvent& e) override {
+        setMouseCursor(hit(e.x,e.y)>=0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    }
+    void mouseDown(const juce::MouseEvent& e) override {
+        if(e.mods.isLeftButtonDown()) draggingSplit=hit(e.x,e.y);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if(draggingSplit<0 || spectrum.isEmpty()) return;
+        auto& d=*owner.controls[size_t(draggingSplit)];
+        float x=std::clamp(float(e.x-spectrum.getX())/spectrum.getWidth(),0.f,1.f);
+        float normal=std::clamp(d.param.fromNumber(std::round(40.f*std::pow(500.f,x))),0.f,1.f);
+        if(!d.moving) d.slider.onDragStart();
+        d.change(normal);
+        d.slider.setValue(normal,juce::dontSendNotification);
+        repaint();
+    }
+    void finishDrag() {
+        if(draggingSplit>=0) {
+            auto& d=*owner.controls[size_t(draggingSplit)];
+            if(d.moving) d.slider.onDragEnd();
+            draggingSplit=-1;
+        }
+    }
+    void mouseUp(const juce::MouseEvent&) override { finishDrag(); }
+    explicit Tools(BlockFaceplateView& parent):owner(parent) {
+        for(auto* key:{&a,&b,&copy}) {
+            addAndMakeVisible(key);
+            ui::setLook(*key,ui::Look::ghost);
+            key->setColour(juce::TextButton::buttonOnColourId,mint);
+        }
+        a.setName("Pedal A"); b.setName("Pedal B"); copy.setName("Copy pedal settings");
+        a.setTooltip("Recall A for this pedal only");
+        b.setTooltip("Recall B for this pedal only");
+        copy.setTooltip("Replace the other side with the current settings");
+        a.onClick=[this]{ compare(false); };
+        b.onClick=[this]{ compare(true); };
+        copy.onClick=[this] {
+            if(auto* m=monitor()) { m->alternate=values(); copy.setButtonText("Copied"); }
+        };
+        addAndMakeVisible(menu);
+        menu.setName("Pedal presets");
+        menu.setTooltip("Load a factory sound into the current comparison side");
+        menu.setTextWhenNothingSelected("Pedal presets");
+        menu.onChange=[this] {
+            int id=menu.getSelectedId();
+            if(id<=0 || id>int(patches.size())+1) return;
+            menu.setSelectedId(0,juce::dontSendNotification);
+            const auto label=id==1?juce::String("Factory default"):juce::String(patches[size_t(id-2)].name);
+            auto v=values();
+            for(size_t i=0;i<v.size();++i) v[i]=owner.controls[i]->factory;
+            if(id>1) for(auto& [key,x]:patches[size_t(id-2)].changes)
+                for(size_t i=0;i<v.size();++i) {
+                    auto& p=owner.controls[i]->param;
+                    if(p.id==key) {
+                        // Repeat Rate in factory patches always uses the short range.
+                        v[i]=owner.panelType==T::bucketDelay && key=="Repeat Rate" ?
+                            (x-20)/280 : p.fromNumber(x);
+                    }
+                }
+            apply(v);
+            menu.setTextWhenNothingSelected(label);
+            lastPatch=values();
+        };
+    }
+    rigx::PedalMonitor* monitor() const {
+        return owner.graph.pedalMonitor(owner.index);
+    }
+    std::vector<float> values() const {
+        std::vector<float> v;
+        for(const auto& c:owner.controls) v.push_back(c->param.read());
+        return v;
+    }
+    void apply(const std::vector<float>& v) {
+        if(v.size()!=owner.controls.size() || owner.graph.hostedEffect(owner.index)!=owner.bound) return;
+        bool started=false;
+        for(size_t i=0;i<v.size();++i) {
+            auto& d=*owner.controls[i];
+            auto& p=d.param;
+            if(!p.write || !std::isfinite(v[i]) || std::abs(p.read()-v[i])<.000001f) continue;
+            if(!owner.bound && (p.id=="phrase" || p.id=="capture" || p.id=="gesture" ||
+               p.id=="learn" || p.id=="tap" || p.id=="quality" || p.id=="Interface")) continue;
+            if(!started && owner.beforeEdit) owner.beforeEdit();
+            started=true;
+            d.change(juce::jlimit(0.f,1.f,v[i]),true);
+        }
+    }
+    void buttons(bool sideB) {
+        a.setToggleState(!sideB,juce::dontSendNotification);
+        b.setToggleState(sideB,juce::dontSendNotification);
+        copy.setButtonText(sideB?"B > A":"A > B");
+    }
+    void compare(bool sideB) {
+        auto* m=monitor();
+        if(!m || sideB==m->sideB) return;
+        auto v=values();
+        auto other=std::move(m->alternate);
+        m->alternate=std::move(v);
+        m->sideB=sideB;
+        buttons(sideB);
+        if(!other.empty()) apply(other);
+    }
+    void attach() {
+        auto* m=monitor();
+        if(!m || owner.controls.empty()) return;
+        bars.fill(0);
+        reduction=0;
+        buttons(m->sideB);
+        patches=rigx::pedalPresets(owner.panelType);
+        lastPatch.clear();
+        menu.setTextWhenNothingSelected("Pedal presets");
+        menu.clear(juce::dontSendNotification);
+        menu.addItem("Factory default",1);
+        int id=2;
+        for(auto& p:patches) menu.addItem(p.name,id++);
+        menu.setVisible(!owner.bound);
+        showGR=owner.panelType==T::gate || owner.panelType==T::squeeze || owner.panelType==T::ceiling ||
+               owner.panelType==T::bigSqueeze || owner.panelType==T::silence;
+        setVisible(true);
+        resized();
+    }
+    void update() {
+        auto* m=monitor();
+        if(!m || !isVisible()) return;
+        for(size_t i=0;i<lastPatch.size();++i)
+            if(std::abs(lastPatch[i]-owner.controls[i]->param.read())>.00001f) {
+                lastPatch.clear();
+                menu.setTextWhenNothingSelected("Pedal presets");
+                break;
+            }
+        bool bypass=owner.graph.getSlot(owner.index)->bypassed;
+        auto& s=owner.graph.effects[owner.index].spatial;
+        float db=0;
+        if(showGR && !bypass) {
+            if(owner.panelType==T::gate) db=owner.graph.gates[owner.index].reductionDb.load();
+            else if(owner.panelType==T::bigSqueeze)
+                for(auto& x:s.bandReduction) db=std::max(db,x.load());
+            else db=owner.panelType==T::silence?s.suppressionDb.load():s.reduction.load();
+        }
+        reduction=std::max(db,reduction-1.2f);
+        for(auto& x:bars) x=std::max(0.f,x-.055f);
+        if(bypass) reduction=0;
+        const int state=m->state.load(std::memory_order_acquire);
+        if(state==rigx::PedalMonitor::ready && !bypass && m->rate>0) {
+            // Peak of the two spectra preserves out-of-phase stereo content.
+            for(auto& ch:m->samples) {
+                for(int i=0;i<1024;++i)
+                    work[i]=ch[i]*(.5f-.5f*std::cos(juce::MathConstants<float>::twoPi*i/1024));
+                fft.performFrequencyOnlyForwardTransform(work.data(),true);
+                for(int i=1;i<=512;++i) {
+                    double hz=m->rate*i/1024;
+                    if(hz>20000) break;
+                    int bin=juce::jlimit(0,47,int(48*std::log(hz/40)/std::log(500.)));
+                    float level=juce::Decibels::gainToDecibels(work[i]/256.f,-72.f);
+                    bars[size_t(bin)]=std::max(bars[size_t(bin)],std::min(1.f,1+level/72));
+                }
+            }
+        }
+        if(state!=rigx::PedalMonitor::collecting)
+            m->state.store(bypass?rigx::PedalMonitor::idle:rigx::PedalMonitor::collecting,std::memory_order_release);
+        repaint();
+    }
+    void resized() override {
+        auto row=getLocalBounds().reduced(4,4);
+        a.setBounds(row.removeFromLeft(34)); row.removeFromLeft(3);
+        b.setBounds(row.removeFromLeft(34)); row.removeFromLeft(5);
+        copy.setBounds(row.removeFromLeft(64)); row.removeFromLeft(10);
+        if(menu.isVisible()) menu.setBounds(row.removeFromLeft(162));
+        meter=row.reduced(12,0);
+        spectrum={};
+    }
+    void paint(juce::Graphics& g) override {
+        auto r=meter;
+        spectrum={};
+        if(r.getWidth()<80) return;
+        g.setFont(ui::caps(10));
+        const bool multi=owner.panelType==T::bigSqueeze && owner.controls.size()>=32;
+        if(multi) {
+            auto& s=owner.graph.effects[owner.index].spatial;
+            const bool delta=s.params[rigx::squeezeDelta]>=.5f;
+            const bool solo=s.params[rigx::squeezeExtras+2]>=.5f || s.params[rigx::squeezeExtras+6]>=.5f ||
+                            s.params[rigx::squeezeExtras+10]>=.5f;
+            if(delta || solo) {
+                g.setColour(gold);
+                g.drawText(delta && solo?"SOLO + DELTA":delta?"DELTA":"SOLO",
+                           r.removeFromRight(delta && solo?88:48),juce::Justification::centred);
+            }
+        } else if(showGR) {
+            auto box=r.removeFromRight(142);
+            g.setColour(gold);
+            g.drawText("GR "+juce::String(reduction,1)+" dB",box.removeFromRight(77),juce::Justification::centredRight);
+            auto bar=box.withSizeKeepingCentre(box.getWidth(),6).toFloat();
+            g.setColour(rule); g.fillRoundedRectangle(bar,2);
+            g.setColour(gold); g.fillRoundedRectangle(bar.withWidth(bar.getWidth()*std::min(1.f,reduction/18)),2);
+            r.removeFromRight(12);
+        }
+        if(r.getWidth()<100) return;
+        g.setColour(muted);
+        g.drawText("40 Hz",r.removeFromLeft(44),juce::Justification::centred);
+        g.drawText("20k",r.removeFromRight(36),juce::Justification::centred);
+        g.setColour(base); g.fillRoundedRectangle(r.toFloat(),3);
+        g.setColour(mint);
+        spectrum=r;
+        float step=r.getWidth()/48.f;
+        const float low=multi?marker(0):0, high=multi?marker(1):0;
+        if(multi) {
+            float start=float(r.getX());
+            for(int i=0;i<3;++i) {
+                float end=i==0?low:i==1?high:float(r.getRight());
+                g.setColour(bandColour(i).withAlpha(.13f));
+                g.fillRect(start,float(r.getY()),end-start,float(r.getHeight()));
+                start=end;
+            }
+        }
+        for(size_t i=0;i<bars.size();++i) {
+            if(multi) {
+                float centre=r.getX()+step*(i+.5f);
+                g.setColour(bandColour(centre<low?0:centre<high?1:2));
+            }
+            float h=bars[i]*(r.getHeight()-3);
+            g.fillRect(r.getX()+step*i,r.getBottom()-1-h,std::max(.75f,step-1),h);
+        }
+        if(multi) for(int i=0;i<2;++i) {
+            int x=juce::roundToInt(marker(i));
+            g.setColour(juce::Colours::white);
+            g.drawVerticalLine(x,float(r.getY()),float(r.getBottom()));
+            g.fillEllipse(float(x-3),float(r.getY()),6.f,6.f);
+            if(r.getWidth()>245 || i==draggingSplit) {
+                int start=i==0?x+3:x-61;
+                if(high-low<124) start=i==0?x-61:x+3;
+                auto label=juce::Rectangle<int>(std::clamp(start,r.getX(),r.getRight()-58),r.getY()+2,58,14);
+                g.setColour(base.withAlpha(.85f)); g.fillRoundedRectangle(label.toFloat(),2);
+                g.setColour(text);
+                g.drawText(juce::String(juce::roundToInt(splitHz(i)))+" Hz",label,juce::Justification::centred);
+            }
+        }
+    }
 };
 
 struct BlockFaceplateView::Group
@@ -367,15 +702,21 @@ struct BlockFaceplateView::Strip final : juce::Component
             g.setFont(ui::caps(9));
             for(int i=0;i<3;++i) {
                 auto row=screen.removeFromTop(18);
-                float db=state.bandReduction[i].load();
+                float db=selected->bypassed?0.f:state.bandReduction[i].load();
+                const size_t extra=rigx::squeezeExtras+4*i;
+                const bool bypass=state.params[extra+3]>=.5f;
+                const bool solo=state.params[extra+2]>=.5f;
                 g.setColour(juce::Colours::white);
-                g.drawText(names[i],row.removeFromLeft(29),juce::Justification::centredLeft);
-                g.drawText(juce::String(-db,1)+" dB",row.removeFromRight(46),juce::Justification::centredRight);
+                if(solo) g.setColour(gold);
+                g.drawText(juce::String(names[i])+(solo?" S":""),row.removeFromLeft(36),juce::Justification::centredLeft);
+                g.setColour(db<0 ? mint : text);
+                auto readout=(db<0?juce::String("+"):juce::String())+juce::String(db==0?0.f:-db,1)+" dB";
+                g.drawText(bypass?"BYP":readout,row.removeFromRight(49),juce::Justification::centredRight);
                 auto bar=row.reduced(1,6).toFloat();
                 g.setColour(rule);
                 g.fillRoundedRectangle(bar,2);
                 g.setColour(i==0?gold:i==1?mint:juce::Colour(0xff96bcff));
-                g.fillRoundedRectangle(bar.withWidth(bar.getWidth()*std::min(1.f,db/18)),2);
+                g.fillRoundedRectangle(bar.withWidth(bar.getWidth()*std::min(1.f,std::abs(db)/18)),2);
             }
         }
         else if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::fracture)
@@ -536,6 +877,8 @@ struct BlockFaceplateView::Strip final : juce::Component
 
 BlockFaceplateView::BlockFaceplateView(rigx::GraphEngine& g) : graph(g), strip(std::make_unique<Strip>(*this))
 {
+    tools=std::make_unique<Tools>(*this);
+    addChildComponent(*tools);
     calibration=std::make_unique<CalibrationPanel>(graph);
     calibration->beforeEdit=[this]{ if(beforeEdit) beforeEdit(); };
     addChildComponent(*calibration);
@@ -597,6 +940,8 @@ void BlockFaceplateView::closeNative()
 void BlockFaceplateView::detach()
 {
     closeNative();
+    tools->finishDrag();
+    tools->setVisible(false);
     viewport.setViewedComponent(nullptr, false);
     calibration->detach();
     loopPanel.reset();
@@ -667,6 +1012,7 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
         repaint();
         return;
     }
+    const auto defaults=rigx::RigSerializer::defaults(graph,i,type,bound);
     for (auto& binding : rigx::RigSerializer::bindings(graph, i, type, bound))
     {
         const auto spot = place(type, binding.label);
@@ -693,8 +1039,14 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
         if (group == groups.end())
             group = groups.insert(group, { spot.section, {}, {} });
         controls.push_back(std::make_unique<Dial>(*this, std::move(binding), spot.label, colour));
+        controls.back()->factory=defaults.at(controls.size()-1);
         group->dials.push_back(controls.back().get());
         strip->addAndMakeVisible(*controls.back());
+    }
+    if(loaded && !slot->unavailable.isObject()) tools->attach();
+    if(type==T::bigSqueeze && groups.size()==5) {
+        // Keep both crossover knobs, Mix, Output and Delta together above the bands.
+        std::rotate(groups.begin()+1,groups.end()-1,groups.end());
     }
     viewport.setViewedComponent(strip.get(), false);
     resized();
@@ -731,6 +1083,7 @@ void BlockFaceplateView::sync()
         loopPanel->setEnabled(power.getToggleState());
         loopPanel->sync();
     }
+    if(tools->isVisible()) tools->update();
     calibration->sync();
     if (graph.hostedEffect(index) == bound && viewport.getViewedComponent() == strip.get())
         for (auto& c : controls)
@@ -755,6 +1108,7 @@ void BlockFaceplateView::resized()
         captures.setBounds(bar.removeFromRight(juce::jlimit(60,350,bar.getWidth()-195)).reduced(3,0));
         previous.setBounds(bar.removeFromRight(30));
     }
+    if(tools->isVisible()) tools->setBounds(r.removeFromTop(36).reduced(ui::margin,0));
     if(calibration->isVisible()) calibration->setBounds(r.removeFromTop(60));
     viewport.setBounds(r.reduced(8, 4));
     if (loopPanel)
@@ -783,6 +1137,8 @@ void BlockFaceplateView::resized()
     const int columns = std::max(1, usable / cell);
     // At compact widths keep adjacent circuit groups together where possible.
     const auto cellWidth=[&](const Dial& dial) {
+        if(panelType==rigx::BuiltInType::bigSqueeze)
+            return dial.param.type=="toggle"?62:juce::jlimit(72,100,(usable-202)/6);
         return rail && room<910 && dial.cell==104 && dial.slider.isVisible() ? 84 : dial.cell;
     };
     int rows = 1, widest = 0;
@@ -805,7 +1161,9 @@ void BlockFaceplateView::resized()
         }
     }
     const int heading = bound ? 0 : captionHeight;
-    const int pitch = juce::jlimit((rail && rows>1 ? 96 : 102) + heading, 152 + heading, (available - 24) / rows);
+    const int pitch = panelType==rigx::BuiltInType::bigSqueeze
+        ? juce::jlimit(100,128,(available-20)/2)
+        : juce::jlimit((rail && rows>1 ? 96 : 102) + heading, 152 + heading, (available - 24) / rows);
     const int height = rows * pitch + 24;
     const int width = room - (height > available ? gutter : 0);
     const int label = rail ? rail : (width >= widest + 212 && rows == 1 ? 164 : 0);

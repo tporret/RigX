@@ -98,15 +98,16 @@ JamPanel::JamPanel(rigx::GraphEngine& g) : graph(g),jam(g.jam),loop(g.looper)
     combo(tuning,J::Tuning,{"Standard","Drop D","Eb","DADGAD"});
     combo(genre,J::Style,{"Classic Rock","Blues Shuffle","Funk","Metal Double-Kick","Lo-Fi / Chill","Acoustic"});
     combo(position,J::Position,{"Full Neck","Pos 1","Pos 2","Pos 3","Pos 4","Pos 5"});
-    auto dial=[this](juce::Slider& s,J::Setting id)
+    auto dial=[this](PrecisionSlider& s,J::Setting id)
     {
         addAndMakeVisible(s);
         const auto& spec=J::specs[id];
         s.setName(spec.id);
         s.setRange(spec.min,spec.max,1);
+        s.initial=spec.initial;
         s.setSliderStyle(id==J::Bpm ? juce::Slider::IncDecButtons : juce::Slider::LinearHorizontal);
         s.setTextBoxStyle(id==J::Bpm ? juce::Slider::TextBoxLeft : juce::Slider::TextBoxRight,
-                          id!=J::Bpm,40,23);
+                          false,40,23);
         s.setColour(juce::Slider::trackColourId,id==J::Volume ? gold : mint);
         s.setColour(juce::Slider::textBoxOutlineColourId,juce::Colours::transparentBlack);
         s.onDragStart=[this] { beforeEdit(); dragging=true; };

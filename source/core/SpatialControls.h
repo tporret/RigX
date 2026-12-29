@@ -163,10 +163,26 @@ inline constexpr SpatialControl spatialControls[]{
     { BuiltInType::bigSqueeze, "bigSqueeze", "high_makeup", "High Makeup", "dB", -12.0f, 12.0f, 0.0f },
     { BuiltInType::bigSqueeze, "bigSqueeze", "mix", "Mix", "%", 0.0f, 100.0f, 100.0f },
     { BuiltInType::bigSqueeze, "bigSqueeze", "output", "Output", "dB", -24.0f, 12.0f, 0.0f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_range", "Low Range", "dB", 0.f, 60.f, 60.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_upward", "Low Upward", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_solo", "Low Solo", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "low_bypass", "Low Bypass", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_range", "Mid Range", "dB", 0.f, 60.f, 60.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_upward", "Mid Upward", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_solo", "Mid Solo", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "mid_bypass", "Mid Bypass", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_range", "High Range", "dB", 0.f, 60.f, 60.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_upward", "High Upward", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_solo", "High Solo", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "high_bypass", "High Bypass", "", 0.f, 1.f, 0.f },
+    { BuiltInType::bigSqueeze, "bigSqueeze", "delta", "Delta", "", 0.f, 1.f, 0.f },
 };
 inline constexpr auto spatialCount=std::size(spatialControls);
 inline constexpr size_t bigSqueezeStart=117;
-static_assert(spatialControls[bigSqueezeStart].type==BuiltInType::bigSqueeze);
+// Keep the original 19 automation parameters in their 0.5.0 host positions.
+inline constexpr size_t squeezeExtras=bigSqueezeStart+19;
+inline constexpr size_t squeezeDelta=squeezeExtras+12;
+static_assert(spatialControls[squeezeDelta].type==BuiltInType::bigSqueeze);
 inline bool isSpatial(BuiltInType type) {
     return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture || type==BuiltInType::bigSqueeze;
 }

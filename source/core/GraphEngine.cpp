@@ -10,6 +10,7 @@ namespace
 class SlotProcessor final : public juce::AudioProcessor
 {
 public:
+    PedalMonitor monitor;
     SlotProcessor(const std::atomic<bool>& flag, std::unique_ptr<GraphEngine::SlotProcess> process)
         : AudioProcessor(BusesProperties()
                              .withInput("Input", juce::AudioChannelSet::stereo(), true)
@@ -77,6 +78,7 @@ public:
         }
 
         wetProcess->process(buffer);
+        monitor.push(buffer,getSampleRate());
         if (currentWet == targetWet)
             return;
 
@@ -727,6 +729,13 @@ juce::Result GraphEngine::swapSlots(std::size_t a, std::size_t b)
     updateTail();
     audioGraph.rebuild();
     return juce::Result::ok();
+}
+
+PedalMonitor* GraphEngine::pedalMonitor(size_t i) const noexcept
+{
+    if(i>=plan.count || !slotNodes[i]) return nullptr;
+    auto* processor=dynamic_cast<SlotProcessor*>(slotNodes[i]->getProcessor());
+    return processor ? &processor->monitor : nullptr;
 }
 
 void GraphEngine::exchangeSlots(std::size_t a, std::size_t b)

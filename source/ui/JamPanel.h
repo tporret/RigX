@@ -1,5 +1,6 @@
 #pragma once
 #include "CustomLookAndFeel.h"
+#include "PrecisionSlider.h"
 #include "JamChords.h"
 
 class JamPanel final : public juce::Component, private juce::Timer
@@ -56,7 +57,7 @@ private:
     J& jam;
     rigx::PreAmpLooper& loop;
     juce::ComboBox meter,key,scale,tuning,genre,position,syncMode;
-    juce::Slider bpm,energy,fills,volume,room;
+    PrecisionSlider bpm,energy,fills,volume,room;
     juce::TextButton tap{"Tap"},play{"Play"},count{"Count-in"},expand{"Pattern +"},
                      labels{"Notes"},add{"Quick insert"},snap{"Bar snap"};
     std::array<juce::TextButton,64> pads;

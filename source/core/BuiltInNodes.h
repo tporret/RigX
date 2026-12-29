@@ -15,6 +15,7 @@ enum class SplitMode { simple, crossover };
 
 struct GateSettings
 {
+    mutable std::atomic<float> reductionDb {0};
     std::atomic<float> thresholdDb { -55 }, attackMs { 1 }, holdMs { 30 }, releaseMs { 80 };
     std::atomic<bool> inputTap { false }, stereoLink { true }, rms { false };
 };

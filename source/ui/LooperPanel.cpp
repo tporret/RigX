@@ -4,7 +4,7 @@ using namespace palette;
 using Action = rigx::PreAmpLooper::Action;
 using State = rigx::PreAmpLooper::State;
 
-void LooperPanel::level(juce::Slider& s, std::atomic<float>& v, juce::String name)
+void LooperPanel::level(PrecisionSlider& s, std::atomic<float>& v, juce::String name)
 {
     addAndMakeVisible(s);
     s.setName(name);
@@ -13,7 +13,12 @@ void LooperPanel::level(juce::Slider& s, std::atomic<float>& v, juce::String nam
     s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
     s.setRange(0,2);
-    s.setDoubleClickReturnValue(true,1);
+    s.initial=1;
+    s.directEdit=[this,&s,&v](double x) {
+        remember();
+        s.setValue(x,juce::dontSendNotification);
+        v=float(s.getValue());
+    };
     s.setColour(juce::Slider::rotarySliderFillColourId,mint);
     s.onDragStart = [this] { remember(); };
     s.onValueChange = [this,&s,&v]

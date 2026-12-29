@@ -29,6 +29,33 @@ struct Slot
     juce::var unavailable;
 };
 
+// One producer (audio thread), one reader (editor). The UI requests one
+// frame at a time. A hidden editor consumes no continuous analysis CPU.
+struct PedalMonitor {
+    static constexpr int size=1024;
+    enum State { idle, collecting, ready };
+    std::atomic<int> state{idle};
+    float samples[2][size]{};
+    int filled=0;
+    double rate=0;
+    void push(const juce::AudioBuffer<float>& audio,double sampleRate) noexcept {
+        if(state.load(std::memory_order_acquire)!=collecting) return;
+        const auto n=std::min(size-filled,audio.getNumSamples());
+        for(int c=0;c<2;++c)
+            std::copy_n(audio.getReadPointer(c),n,samples[c]+filled);
+        filled+=n;
+        if(filled==size) {
+            filled=0;
+            rate=sampleRate;
+            state.store(ready,std::memory_order_release);
+        }
+    }
+
+    // Editor-only scratch state follows the processor when moving a pedal.
+    std::vector<float> alternate;
+    bool sideB=false;
+};
+
 class GraphEngine : private juce::Timer
 {
 public:
@@ -121,6 +148,7 @@ public:
 
     // Message thread only. A null process restores the transparent placeholder.
     bool replaceSlot(std::size_t index, std::unique_ptr<SlotProcess> process);
+    PedalMonitor* pedalMonitor(size_t index) const noexcept;
     PluginHostManager& pluginHost();
     juce::Result insertPlugin(std::size_t index, const juce::PluginDescription&);
     // Message-thread access only; invalidated by slot replacement.

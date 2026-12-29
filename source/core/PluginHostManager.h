@@ -11,6 +11,7 @@ struct Parameter
     juce::String id, name, unit;
     int steps = 0;
     bool toggle = false, readOnly = false;
+    float defaultValue = 0;
 };
 
 struct Control
