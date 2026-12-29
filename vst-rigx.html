@@ -138,15 +138,22 @@
 .rigx-page .rx-faq h3 {margin-bottom:20px}
 .rigx-page .rx-faq p {overflow-wrap:anywhere}
 .rigx-page .rx-faq a {color:var(--mint);text-decoration:underline}
+.rigx-page .rx-subhead {margin-top:40px}
+.rigx-page .rx-subhead+.rx-prep {margin-top:16px}
+.rigx-page .rx-recipes {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 24px;margin-top:16px}
+.rigx-page .rx-recipes p {padding-top:12px;border-top:1px solid var(--rule);font-size:14px;line-height:1.55}
+.rigx-page .rx-recipes strong {display:block;color:var(--mint);margin-bottom:5px}
+.rigx-page :is(.rx-grid,.rx-prep,.rx-list,.rx-start .rx-copy) a {color:var(--mint);text-decoration:underline;text-underline-offset:3px}
+.rigx-page :is(#rx-factory,#rx-recall):target {outline:1px solid var(--mint);outline-offset:5px;scroll-margin-top:90px}
 @container rigx (max-width:950px) {
  .rigx-page .rx-split,.rigx-page .rx-hero .rx-split {grid-template-columns:100%;gap:34px}
  .rigx-page h1 {font-size:clamp(38px,9cqw,74px)}
- .rigx-page .rx-grid {grid-template-columns:repeat(2,1fr)}
+ .rigx-page .rx-grid,.rigx-page .rx-recipes {grid-template-columns:repeat(2,1fr)}
  .rigx-page .rx-links {display:none}
  .rigx-page .rx-strip .rx-row {display:grid;grid-template-columns:1fr 1fr;gap:13px}
 }
 @container rigx (max-width:610px) {
- .rigx-page .rx-grid {grid-template-columns:1fr;gap:26px}
+ .rigx-page .rx-grid,.rigx-page .rx-recipes {grid-template-columns:1fr;gap:26px}
  .rigx-page .rx-chords {grid-template-columns:repeat(2,1fr)}
  .rigx-page .rx-beats {gap:2px;font-size:10px}
  .rigx-page .rx-beats i:nth-child(4n+6) {margin-left:1px}
@@ -171,23 +178,23 @@
     <div class="rx-wrap rx-row">
       <a class="rx-brand" href="#rx-top" aria-label="RigX home"><i aria-hidden="true"></i>RIG<span>X</span></a>
       <div class="rx-links"><a href="#rx-rig">Signal chain</a><a href="#rx-catalog">Catalog</a><a href="#rx-jam">Jam room</a><a href="#rx-live">Live controls</a></div>
-      <a class="rx-btn" href="#rx-windows">Download &darr;</a>
+      <a class="rx-btn" href="#rx-windows">Get v0.5.0 &darr;</a>
     </div>
   </nav>
   <section class="rx-band rx-hero">
     <div class="rx-wrap rx-split">
       <div>
-        <p class="rx-tag">RigX 0.5.0 &nbsp; / &nbsp; Windows x64</p>
+        <p class="rx-tag">RigX v0.5.0 &nbsp; / &nbsp; Windows x64</p>
         <h1>Build a rig.<br><span class="rx-accent">Start a jam.</span></h1>
-        <p class="rx-copy">Build a guitar rig with NAM or AIDA-X captures and your favorite plug-ins. New in 0.5.0, Big Squeeze controls the low end of palm mutes while keeping your pick attack clear. Run standalone or as a VST3 in your DAW.</p>
-        <div class="rx-actions"><a class="rx-btn" href="#rx-windows">Get RigX for Windows &darr;</a><a href="#rx-rig">Explore the rig</a></div>
+        <p class="rx-copy">Shape your tone with NAM or AIDA-X, then play along with the Jam tab. New in v0.5.0, <strong>Big Squeeze</strong> is a 3-band stereo compressor that tames palm mutes while keeping your pick attack clear.</p>
+        <div class="rx-actions"><a class="rx-btn" href="https://github.com/tporret/RigX/releases/download/v0.5.0/RigX-v0.5.0-Windows-x64.zip">Download v0.5.0 &darr;</a><a href="#rx-windows">Install &amp; setup</a></div>
       </div>
       <fieldset class="rx-switch" aria-label="Preview the RigX interface">
         <input type="radio" name="rx-preview" id="rx-p0" checked><label for="rx-p0">Rig</label>
         <input type="radio" name="rx-preview" id="rx-p1"><label for="rx-p1">Jam</label>
         <input type="radio" name="rx-preview" id="rx-p2"><label for="rx-p2">Tuner</label>
         <figure class="rx-view rx-one">
-          <div class="rx-screen rx-img-rig" role="img" aria-label="Parallel signal paths and Relay's four-track looper in RigX"></div>
+          <div class="rx-screen rx-img-rig" role="img" aria-label="Parallel signal paths and Relay&rsquo;s four-track looper in RigX"></div>
           <figcaption><strong>Rig</strong> Split the signal, blend two paths and edit each effect below the chain.</figcaption>
         </figure>
         <figure class="rx-view rx-two">
@@ -201,14 +208,25 @@
       </fieldset>
     </div>
   </section>
-  <div class="rx-strip"><div class="rx-wrap rx-row"><span>64-slot nested routing with automatic PDC</span><span>20+ native blocks including spectral FX</span><span>VST3 / CLAP / LV2 hosting</span><span><a href="https://github.com/tporret/RigX">AGPLv3 open source &nearr;</a></span></div></div>
+  <div class="rx-strip">
+    <div class="rx-wrap rx-row">
+      <span>Standalone + VST3</span>
+      <span>NAM + AIDA-X amp models</span>
+      <span>NAM Pedal + IR loaders</span>
+      <span>Big Squeeze &middot; 3 bands</span>
+      <span>64 slots + latency compensation</span>
+      <span>4-track looper</span>
+      <span>256 MIDI bindings</span>
+      <span><a href="#rx-factory">20 factory rigs &darr;</a></span>
+    </div>
+  </div>
 
   <section class="rx-band" id="rx-rig">
     <div class="rx-wrap">
       <p class="rx-tag">01 / Signal chain</p>
       <div class="rx-split">
         <h2>One riff.<br><span class="rx-accent">Two ways to route it.</span></h2>
-        <p>Open <strong>+ New</strong> to start with an empty chain or pick a routing template. Try two amps panned hard left and right, split a bass at 180 Hz, or build a wet/dry/wet rig. Compare two signal paths below.</p>
+        <p>Put every effect in a single chain or split the signal to keep a dry path alongside your effects. RigX hosts VST3, CLAP and LV2 plug-ins and aligns the paths using their reported latency.</p>
       </div>
       <fieldset class="rx-switch rx-routing" aria-label="Signal chain example">
         <input type="radio" name="rx-path" id="rx-serial" checked><label for="rx-serial">Serial</label>
@@ -216,7 +234,7 @@
         <figure class="rx-view rx-one rx-path">
           <div class="rx-wire"><b>Relay</b><b>Honeycomb</b><b>Foundry</b><b>Patina</b></div>
           <div class="rx-plate rx-img-drive" role="img" aria-label="Honeycomb overdrive controls"></div>
-          <figcaption><strong>Serial</strong> Push the amp with Honeycomb, then add a short Patina delay to the entire signal.</figcaption>
+          <figcaption><strong>Serial</strong> Push the amp with Honeycomb, then add a short echo with Patina (Bucket Delay) to the entire signal.</figcaption>
         </figure>
         <figure class="rx-view rx-two rx-path">
           <div class="rx-wire"><b>Relay</b><b>Foundry</b><div><b>Dry</b><b>Afterglow</b></div><b>Mix</b></div>
@@ -224,9 +242,12 @@
           <figcaption><strong>Parallel</strong> Leave the upper path dry and set Afterglow fully wet on the lower path. Blend in the reverb while keeping the pick attack clear.</figcaption>
         </figure>
       </fieldset>
+      <h3 class="rx-subhead">Templates &amp; Loaders</h3>
       <div class="rx-prep rx-split">
-        <article><h3>Choose your amp and cabinet</h3><p>Open a NAM capture in Foundry or an AIDA-X model in Kiln. If it already includes a speaker, skip the cabinet. Otherwise, add Baffle for dual impulse responses.</p></article>
-        <article><h3>Interface calibration</h3><p>Choose an embedded dBu profile in Foundry. New NAM slots default to +12 dBu. Click <strong>Check 10 s</strong> and play your loudest chords to check the input peak for clipping or a weak signal.</p></article>
+        <article><h3>Two ways to blend amps</h3><p>Open <strong>+ New</strong> and choose <strong>Dual Amp &mdash; Hard Left / Right</strong> for stereo separation or <strong>Dual Amp &mdash; Center Blend</strong> for an even, centered mix. Start with empty paths or choose two NAM captures.</p></article>
+        <article><h3>Five more starting points</h3><p>Keep a clean path with <strong>Wet / Dry</strong>, <strong>Wet / Dry / Wet</strong> or <strong>Parallel Effects</strong>. <strong>Bass &mdash; Crossover Split</strong> divides lows and highs at 180 Hz. <strong>Acoustic &mdash; Dual IR</strong> blends two WAV impulses in Baffle.</p></article>
+        <article><h3>From pedal to room</h3><p>Load a pedal-only .nam file in <strong>NAM Pedal</strong> before Foundry (NAM) or Kiln (AIDA-X). If the model has no speaker, add Baffle. Place <strong>IR Reverb</strong> after the cabinet for mono or stereo WAV impulses up to 30 seconds long.</p></article>
+        <article><h3>Watch levels and timing</h3><p><strong>IN/OUT</strong> meters hold stereo peaks for 1.5 seconds. Clip lamps stay lit at 0 dBFS. Click the meters to reset both. A red <strong>LATE</strong> means processing took at least one audio buffer period.</p><p>In Foundry, choose your interface profile and play your loudest chords during <strong>Check 10 s</strong>.</p></article>
       </div>
     </div>
   </section>
@@ -251,20 +272,29 @@
           <article class="rx-family2"><small>Drive</small><h3>Lift, Verdant, Honeycomb, Riot, Velvet, Chainsaw, NAM Pedal</h3><p>Push a clean amp with Lift or switch to Velvet for a fuzz lead.</p></article>
           <article class="rx-family3"><small>EQ</small><h3>Contour</h3><p>Place Contour after the cabinet and trim the low end to leave room for bass.</p></article>
           <article class="rx-family4"><small>Modulation</small><h3>Lagoon, Dimension, Mach One, Sunspin, Flux, PATINA</h3><p>Map an expression pedal to Flux cutoff and sweep the filter as you play.</p></article>
-          <article class="rx-family5"><small>Delay</small><h3>Bucket Delay, Parallax, Prism, Nebula, FRACTURE</h3><p>Feed the reverse repeats of Prism into Afterglow for a softer attack.</p></article>
-          <article class="rx-family6"><small>Reverb</small><h3>Afterglow, Ethereal, IR Reverb</h3><p>Freeze a sustained chord with Ethereal on a parallel path. Play a melody through the dry path.</p></article>
-          <article class="rx-family7"><small>Utility</small><h3>Transpose, Relay</h3><p>For a whole step down, put Transpose before the amp with Coarse at &minus;2 and Mix at 100%.</p></article>
+          <article class="rx-family5"><small>Delay</small><h3>Patina (Bucket Delay), Parallax, Prism, Nebula, FRACTURE</h3><p>Feed the reverse repeats of Prism into Afterglow for a softer attack.</p></article>
+          <article class="rx-family6"><small>Reverb</small><h3>Afterglow, Ethereal, IR Reverb</h3><p>Try Afterglow for a long wash, Ethereal for a held chord or IR Reverb for a sampled space.</p></article>
+          <article class="rx-family7"><small>Utility</small><h3>Transpose, Relay</h3><p>Shift your tuning with Transpose or record a dry riff in Relay while you compare amps.</p></article>
           <article class="rx-family8"><small>Amp/Cab</small><h3>Foundry, Kiln, Baffle</h3><p>Load an amp-only capture, then blend two microphones with a pair of cabinet IRs in Baffle.</p></article>
           <article class="rx-family9"><small>Routing</small><h3>Fork, Alloy</h3><p>Split the signal with Fork and blend the paths with Alloy. RigX compensates for reported plug-in latency automatically.</p></article>
         </div>
       </fieldset>
       <div class="rx-prep rx-split">
-        <article><h3>PATINA &middot; Four modules, one slot</h3><p>Try Polaroid Summer for cassette wobble or Backward Sparks for reverse delay into fuzz. Rearrange the four modules and loop up to 16 seconds of knob movements. <a href="https://github.com/tporret/RigX/blob/v0.5.0/docs/PATINA.md">Explore PATINA</a></p></article>
-        <article><h3>FRACTURE &middot; Turn a chord into a loop</h3><p>Pick from 11 granular modes and record a 60-second phrase. Try Clockwork Glass for rhythmic arpeggios or Satellite Drift for octave-down movement. <a href="https://github.com/tporret/RigX/blob/v0.5.0/docs/FRACTURE.md">Explore FRACTURE</a></p></article>
-        <article><h3>Check your gain at a glance</h3><p>Watch the left and right channels before input selection and after the final mix. Peaks hold for 1.5 seconds. If IN clips, lower your interface gain. If only OUT clips, check your mix. Click the meters to clear the red lights.</p></article>
-        <article><h3>Bring your pedals and rooms</h3><p>Load a pedal-only .nam capture before the amp with NAM Pedal. After the cabinet, add IR Reverb and choose a mono or stereo WAV impulse up to 30 seconds long. Browse neighboring files with the arrows.</p></article>
+        <article><h3>PATINA &middot; Four stereo modules</h3><p>Arrange Character, Motion, Space and Texture in any of 24 orders. <strong>Gesture</strong> loops up to 16 seconds of knob movement. <strong>Capture</strong> repeats up to four seconds of input. <a href="https://github.com/tporret/RigX/blob/v0.5.0/docs/PATINA.md">Explore PATINA</a></p></article>
+        <article><h3>FRACTURE &middot; Granular loops</h3><p>Choose from 11 modes that draw grains from a rolling 32-second buffer. Hit <strong>Hold</strong> to keep a chord in place, then layer the result with the 60-second phrase looper. <a href="https://github.com/tporret/RigX/blob/v0.5.0/docs/FRACTURE.md">Explore FRACTURE</a></p></article>
       </div>
-      <p class="rx-tip"><strong>Output check</strong> &nbsp; Use Ceiling for limiting inside a chain. The separate Master Limit in the footer caps the combined guitar and Jam output at &minus;1 dBTP.</p>
+      <h3 class="rx-subhead" id="rx-recipes">Recipes</h3>
+      <div class="rx-recipes">
+        <p><strong>16 - Polaroid Summer</strong>Fingerpick a clean chord and let PATINA&rsquo;s cassette wobble come through.</p>
+        <p><strong>17 - Backward Sparks</strong>Play short stabs at 108 BPM. Leave a beat for the reverse delay and fuzz.</p>
+        <p><strong>18 - Clockwork Glass</strong>Pick one note and hear FRACTURE turn it into eighth-note triplets.</p>
+        <p><strong>19 - Satellite Drift</strong>Play high harmonics over Orbit&rsquo;s moving octave-down voice.</p>
+        <p><strong>20 - Cathedral of Dust</strong>Let PATINA swell into Bloom, then press Hold in FRACTURE.</p>
+        <p><strong>Transpose &minus;2</strong>Set Coarse to &minus;2 and Mix to 100% before the amp to drop a whole step.</p>
+        <p><strong>Ethereal &middot; Freeze</strong>Sustain a chord on a parallel path, engage Freeze and solo on the dry path.</p>
+        <p><strong>Silence &middot; Learn</strong>Mute the strings, turn Learn on for a second, then turn it off to keep the noise profile.</p>
+      </div>
+      <p class="rx-tip"><strong>Output check</strong> &nbsp; Use Ceiling inside the chain. Enable Master Limit to cap the combined guitar and Jam output at &minus;1 dBTP.</p>
     </div>
   </section>
 
@@ -370,7 +400,7 @@
       <div class="rx-beats" style="--beat:#48d6b5" aria-hidden="true">Hi-hat<i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i><i class="rx-hit"></i><i></i></div>
         <figcaption>Standard tuning &middot; Amber marks the roots. Repeat this beat each bar with kick on 1 and 3, snare on 2 and 4, and eighth notes on the hi-hat.</figcaption>
       </figure>
-      <p class="rx-copy">Start with one of 15 progressions and choose from seven voicings. Select a chord, then use a suggested chord to replace it or add a bar. Build up to 16 bars and switch to Scales with Targets on to see where the chord tones fall.</p>
+      <p class="rx-copy">In <strong>Jam &gt; Chords</strong>, choose from 15 progressions and 7 voicings. Build charts up to 16 bars long. Select a chord and use <strong>Insert after</strong> to add a bar or <strong>Swap current</strong> to replace it. <strong>Reset</strong> restores the original progression. In Scales, turn on <strong>Targets</strong> to see the chord tones as you play.</p>
     </div>
   </section>
 
@@ -379,9 +409,9 @@
       <div><p class="rx-tag">03 / Rig &amp; live controls</p><h2>Keep your hands<br><span class="rx-accent">on the strings.</span></h2></div>
       <div class="rx-list">
         <details open><summary>Start a new rig</summary><p>Choose mono input 1 or 2 for a single guitar, or keep a stereo source intact. Use <strong>Change input only</strong> to keep your current effects. For a dual amp rig, choose two NAM captures or start with empty paths.</p></details>
-        <details><summary>Save a variation</summary><p>An asterisk on Save marks unsaved changes. Choose <strong>Save As</strong> to keep the original and give your new sound its own file.</p></details>
-        <details><summary>Map a footswitch</summary><p>Click MIDI Learn, select a control and press your switch. Save up to 256 assignments per rig or DAW session. Enable <strong>Global map</strong> to keep your mappings when opening another rig in this editor.</p><p>VST3 program changes vary by host. Some hosts suppress repeated selections, so use MIDI CC or notes for repeated footswitch presses.</p></details>
-        <details><summary>Layer four tracks</summary><p>Record up to 60 seconds per track. Overdub a harmony, undo the last pass or mute the rhythm part with your foot. Recorded loops last for the session.</p></details>
+        <details><summary>Save a variation</summary><p><strong>Save *</strong> marks unsaved changes. Use Save to update your personal rig or <strong>Save As</strong> to keep a variation. Give factory rigs a new filename. Save your rig to recall the chord chart, too.</p></details>
+        <details><summary>Map a footswitch</summary><p>Click MIDI Learn, select a control and press your switch. Enable <strong>Global map</strong> to keep the assignments as you change rigs in this editor.</p><p>VST3 program changes vary by host. Some hosts suppress repeated selections, so use MIDI CC or notes for repeated footswitch presses.</p></details>
+        <details><summary>Layer four tracks</summary><p>Record up to 60 seconds per track. Overdub a harmony, undo the last pass or mute the rhythm part with your foot. Record the output in your DAW to keep a take. <a href="#rx-recall">What gets recalled?</a></p></details>
         <details><summary>Tune between songs</summary><p>Tuner reads the dry input before the chain, even before Transpose. It takes no slot and adds zero latency to the audio path. Use Input mute to keep the drums playing, or Mute output in Tuner to silence the entire mix.</p></details>
       </div>
     </div>
@@ -391,20 +421,20 @@
     <div class="rx-wrap rx-split">
       <div><p class="rx-tag">04 / Windows x64</p><h2>Plug in and play.</h2>
         <div class="rx-actions"><a class="rx-btn" href="https://github.com/tporret/RigX/releases/download/v0.5.0/RigX-v0.5.0-Windows-x64.zip">Download v0.5.0 &darr;</a><a href="https://github.com/tporret/RigX/releases/tag/v0.5.0">Release notes</a></div>
-        <p class="rx-copy">Standalone + VST3 for Windows x64.</p>
+        <p class="rx-copy">Windows x64 &middot; Standalone + VST3. The 20 factory rigs use <a href="#rx-factory">6 separate NAM downloads</a>.</p>
       </div>
       <div class="rx-list rx-faq">
         <h3>Install &amp; factory rigs FAQ</h3>
-        <details open><summary>How do I dial in Big Squeeze?</summary><p>Choose Library &gt; Dynamics &gt; Big Squeeze. Play hard palm mutes and adjust Low Threshold for 3 to 6 dB of reduction. Leave High Ratio at 1:1 to keep the top end open.</p></details>
-        <details><summary>How do I try PATINA and FRACTURE together?</summary><p>After installing the factory captures, open Library &gt; Rigs and choose 20 - Cathedral of Dust. Let a chord swell through PATINA, then engage Hold in FRACTURE and play over the sustained sound.</p></details>
+        <details><summary>How do I dial in Big Squeeze?</summary><p>Choose Library &gt; Dynamics &gt; Big Squeeze. Play hard palm mutes and adjust Low Threshold for 3&ndash;6 dB of reduction. Leave High Ratio at 1:1 to keep the top end open.</p></details>
+        <details><summary>What happens to my MIDI bindings?</summary><p>Each rig file and DAW session stores up to 256 bindings. Turn on <strong>Global map</strong> to keep your current assignments when opening another rig in this editor. Bindings follow the slot, so a mapped parameter waits for the matching block in that position.</p></details>
         <details><summary>What's in the ZIP?</summary><p>The unsigned Windows x64 app and VST3 bundle, assets, 20 factory presets, setup guides and licenses. Extract the entire ZIP before use. Third-party plug-ins and NAM captures are separate.</p></details>
         <details><summary>Where do the assets go?</summary><p>Keep Standalone/assets beside RigX.exe. Choose your interface in Options &rarr; Audio/MIDI Settings.</p><p>For a DAW, leave assets inside RigX.vst3/Contents/Resources. Copy the complete RigX.vst3 folder to C:\Program Files\Common Files\VST3\ and rescan.</p></details>
-        <details><summary>How do I load the 20 factory rigs?</summary><p>Download the six external NAM captures in the <a href="https://github.com/tporret/RigX/blob/v0.5.0/assets/starter_pack/Factory/README.md">factory setup guide</a>. Keep their filenames and put them in starter_pack/Factory/NAM under each assets folder before installation. You can build a native effects chain without them.</p></details>
-        <details><summary>Are recorded loops saved?</summary><p>Loops are session-only. Presets and DAW sessions recall your Jam settings and looper configuration, but recorded audio disappears when the session ends.</p></details>
+        <details open id="rx-factory"><summary>How do I load the 20 factory rigs?</summary><p>Get the 6 separate NAM downloads in the <a href="https://github.com/tporret/RigX/blob/v0.5.0/assets/starter_pack/Factory/README.md">factory setup guide</a>. Keep their filenames and put them in starter_pack/Factory/NAM under each assets folder before installation. You can build a native effects chain without them.</p></details>
+        <details open id="rx-recall"><summary>What comes back when I reopen a session?</summary><p>Use <strong>Save</strong> to keep pending edits marked by <strong>Save *</strong>. Presets and DAW sessions recall settings, including the Jam chart and looper controls. Recorded loops, PATINA captures and gestures, FRACTURE phrases, frozen audio and effect tails last only for the session. Record the output in your DAW to keep the performance.</p><p>Keep external captures, impulses and plug-ins available at their saved locations.</p></details>
       </div>
     </div>
   </section>
-  <footer class="rx-footer"><div class="rx-wrap rx-row"><span>RigX &nbsp; / &nbsp; Built by <a href="https://porretto.com">porretto.com</a></span><a href="#rx-top">Back to top &uarr;</a></div></footer>
+  <footer class="rx-footer"><div class="rx-wrap rx-row"><span>RigX &nbsp; / &nbsp; Built by <a href="https://porretto.com">porretto.com</a></span><a href="https://github.com/tporret/RigX">AGPLv3 open source &nearr;</a><a href="#rx-top">Back to top &uarr;</a></div></footer>
 </div>
 
 
