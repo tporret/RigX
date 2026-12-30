@@ -45,16 +45,16 @@
       "type": "nam",
       "bypassed": false,
       "plugin": "",
-      "a": "factory://Fender Twin Reverb Clean - SM57 KSM137.nam",
+      "a": "factory://FNDR BFSR VB Edge WRM2 CAB FREE.nam",
       "b": "",
       "parameters": [
         {
           "id": "Input",
-          "value": 0.5625
+          "value": 0.375
         },
         {
           "id": "Output",
-          "value": 0.58333333
+          "value": 0.64261954
         },
         {
           "id": "Interface",

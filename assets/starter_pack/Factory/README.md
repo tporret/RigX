@@ -1,5 +1,7 @@
 # RigX Factory · Guitar anthems
 
+See [Capture credits and setup](#capture-credits-and-setup) for the five required Amalgam Audio downloads.
+
 Open the preset selector in RigX or search for a title under **Library → Rigs**. These are original tone interpretations for playing guitar. No recordings, backing tracks or external effects are required. Rigs 01 through 20 and 23 through 25 use one NAM capture each. The two TWIN rigs use two each. All captures include a speaker cabinet. Master Limit is on. The interface setting starts at +12 dBu. Set it for your interface before comparing tones.
 
 | Preset | Artist reference | Playing tip |
@@ -37,7 +39,7 @@ Use a mono guitar input and listen in stereo. Bypass TWIN to compare both amps p
 | Preset | Left / right | Playing tip |
 |---|---|---|
 | 21 - Rivet Line | Mesa Dual Rectifier / Marshall Silver Jubilee | Metal mode. Alternate tight palm mutes with ringing power chords to hear the second pick attack. |
-| 22 - Glass Horizon | Fender Twin Reverb / Matchless HC-30 | Quad mode. Pick open strings over moving chord shapes and let the four layers ring into the reverb. |
+| 22 - Glass Horizon | Fender Super Reverb / Matchless HC-30 | Quad mode. Pick open strings over moving chord shapes and let the four layers ring into the reverb. |
 
 ## SCULPT, EMBER and HUSH Live
 
@@ -49,12 +51,11 @@ Use a mono guitar input and listen in stereo. Bypass TWIN to compare both amps p
 
 ## Capture credits and setup
 
-The local NAM folder holds six unmodified 48 kHz amp-and-cab captures. The T3K license shown on each source page permits local use and requires author permission to redistribute the data files. **Exclude NAM from any distribution archive unless permissions have been obtained.** The .gitignore excludes this directory from normal Git adds only. For another installation, download the captures from these pages, extract the indicated files into `assets/starter_pack/Factory/NAM` and preserve the filenames.
+This independent RigX preview uses five Amalgam Audio 48 kHz amp-and-cab captures. Each capture includes the speaker cabinet. **Keep all models out of distribution archives pending written clearance.** The .gitignore excludes this directory from normal Git adds only. For another installation, download the captures from these pages, extract the indicated files into `assets/starter_pack/Factory/NAM` and preserve the filenames.
 
 | Presets | Creator and source | Filename |
 |---|---|---|
-| 01, 05, 19 | AmalgamAudio · [Fender Super Reverb](https://www.tone3000.com/tones/fender-super-reverb-1965-edge-of-breakup-a2-88775) | FNDR BFSR VB Edge WRM2 CAB FREE.nam |
-| 02, 03, 10, 11, 16, 18, 20, 22 | kogew666 · [Fender Twin Reverb](https://www.tone3000.com/tones/fender-twin-reverb-129116) | Fender Twin Reverb Clean - SM57 KSM137.nam |
+| 01, 02, 03, 05, 10, 11, 16, 18, 19, 20, 22 | AmalgamAudio · [Fender Super Reverb](https://www.tone3000.com/tones/fender-super-reverb-1965-edge-of-breakup-a2-88775) | FNDR BFSR VB Edge WRM2 CAB FREE.nam |
 | 04, 12, 17, 22, 24 | AmalgamAudio · [Matchless HC-30](https://www.tone3000.com/tones/matchless-hc-30-ef86-edge-of-breakup-110434) | MTCH HD30 II Edge FAT CAB.nam |
 | 06, 07, 15 | AmalgamAudio · [Marshall JTM-100](https://www.tone3000.com/tones/marshall-jtm-100-black-flag-1967-crunch-124373) | MRSH JT100 I Crunch BAL3 CAB2.nam |
 | 08, 09, 21, 23 | AmalgamAudio · [Marshall Silver Jubilee](https://www.tone3000.com/tones/marshall-silver-jubilee-2555-1987-drive-121614) | MRSH SJUB LD Drive2 BAL CAB.nam |

@@ -1,8 +1,10 @@
-# RigX v0.9.5
+# RigX v0.9.5 — Amalgam Audio capture evaluation
+
+All 25 factory rigs use only Amalgam Audio amp-and-cab captures. This independent preview uses the v0.9.5 engine. The five NAM files are separate downloads.
 
 RigX is a free guitar workstation for Windows x64. Play through an audio interface in the standalone app or record through the VST3 effect in your DAW.
 
-[Download RigX v0.9.5 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.9.5/RigX-v0.9.5-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.9.5) · [Changelog](#changelog)
+[Download the Amalgam capture preview for Windows x64](https://github.com/tporret/RigX/releases/download/v0.9.5-amalgam.1/RigX-v0.9.5-Amalgam-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.9.5-amalgam.1) · [Changelog](#changelog)
 
 **New in v0.9.5** — Choose **Equalization > TIMBER** to shape an acoustic pickup with seven body profiles, reduce string squeak and boom, and adjust stereo microphone placement. For your own body impulses, choose **+ New > TIMBER - Dual IR**.
 
@@ -10,7 +12,7 @@ RigX is a free guitar workstation for Windows x64. Play through an audio interfa
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
-The 25 factory presets require six **separate** NAM downloads. Follow the [capture guide](assets/starter_pack/Factory/README.md). The assets root is `Standalone/assets` or `VST3/RigX.vst3/Contents/Resources/assets`. Install captures before copying the plugin. You can build a rig with the native effects without these downloads.
+Follow the [five-capture setup guide](assets/starter_pack/Factory/README.md). The assets root is `Standalone/assets` or `VST3/RigX.vst3/Contents/Resources/assets`. Install captures before copying the plugin. You can build a rig with the native effects without these downloads.
 
 Try **23 - Chisel Point** for SCULPT dynamic EQ, **24 - Copper Bloom** for EMBER multiband drive and **25 - Dead Air** for HUSH Live before a high-gain amp.
 
@@ -61,7 +63,7 @@ Routing templates keep your current input. For a guitar connected to input 1, se
 
 ## Factory presets
 
-The preset selector and Library include [15 song-inspired rigs and ten original showcase presets](assets/starter_pack/Factory/README.md) using native RigX effects and six local NAM amp-and-cab captures. See the guide for pickup suggestions, download links and redistribution restrictions.
+The preset selector and Library include [15 song-inspired rigs and ten original showcase presets](assets/starter_pack/Factory/README.md) using native RigX effects. See the guide for pickup suggestions, download links and redistribution restrictions.
 
 ## Live MIDI and MIDI Learn
 
