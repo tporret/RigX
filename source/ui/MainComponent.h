@@ -51,6 +51,18 @@ private:
     CustomLookAndFeel style;
     SignalChainView chainView;
     juce::Viewport chainScroll;
+    struct PanelDivider final : juce::Component, juce::SettableTooltipClient
+    {
+        std::function<void(int)> adjust;
+        int preferred = -1, startHeight = 0, startY = 0;
+        void mouseDown(const juce::MouseEvent&) override;
+        void mouseDrag(const juce::MouseEvent&) override;
+        void mouseDoubleClick(const juce::MouseEvent&) override;
+        void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+        void mouseExit(const juce::MouseEvent&) override { repaint(); }
+        void mouseUp(const juce::MouseEvent&) override { repaint(); }
+        void paint(juce::Graphics&) override;
+    } divider;
     juce::ComboBox layoutMenu, sectionMenu;
     juce::TextButton addSlot { "+ Slot" }, removeSlot { "- Slot" };
     juce::Label capacity;

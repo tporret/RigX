@@ -1,4 +1,5 @@
 #include "BuiltInNodes.h"
+#include "SpatialControls.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
 
@@ -215,6 +216,7 @@ juce::Result IRReverbNode::load(const juce::File& file)
 
 void IRReverbNode::prepare(double rate,int size)
 {
+    duck.prepare(rate);
     for (auto& lane:lanes) lane.prepare({rate,juce::uint32(size),1});
     dry.setSize(2,size);
     early.setSize(2,size);
@@ -232,6 +234,7 @@ void IRReverbNode::prepare(double rate,int size)
 
 void IRReverbNode::resetTail() noexcept
 {
+    duck.reset();
     // The tail FFT runs every 512 samples. Discard a different amount of
     // leading silence per lane to stagger work without delaying the signal.
     early.clear();
@@ -253,6 +256,7 @@ void IRReverbNode::resetTail() noexcept
 
 void IRReverbNode::process(juce::AudioBuffer<float>& audio) noexcept
 {
+    if(spatial) spatial->configure<BuiltInType::irReverb>(duck);
     int n=audio.getNumSamples(),length=ring.getNumSamples();
     input.setTargetValue(juce::Decibels::decibelsToGain(controls.input.load()));
     output.setTargetValue(juce::Decibels::decibelsToGain(controls.level.load()));
@@ -289,7 +293,7 @@ void IRReverbNode::process(juce::AudioBuffer<float>& audio) noexcept
     lp.apply(audio,controls.highCut,false);
     for (int i=0;i<n;++i)
     {
-        float t=mix.getNextValue(),gain=output.getNextValue();
+        float t=mix.getNextValue(),gain=output.getNextValue()*duck.tick(dry.getSample(0,i),dry.getSample(1,i));
         for (int c=0;c<2;++c) audio.setSample(c,i,std::lerp(dry.getSample(c,i),gain*audio.getSample(c,i),t));
     }
 }
@@ -338,6 +342,16 @@ void SplitterNode::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffe
     const auto& controls = settings.split;
     cutoff.setTargetValue(juce::jlimit(10.0f, maxHz, controls.frequencyHz.load()));
     crossover.setTargetValue(width == 2 && controls.enabled && controls.mode == SplitMode::crossover ? 1.0f : 0.0f);
+    if (width == 2 && controls.enabled && controls.mode == SplitMode::leftRight)
+    {
+        // Duplicate each take inside its own bus before any mono fold or capture.
+        audio.copyFrom(2, 0, audio, 1, 0, audio.getNumSamples());
+        audio.copyFrom(3, 0, audio, 1, 0, audio.getNumSamples());
+        audio.copyFrom(1, 0, audio, 0, 0, audio.getNumSamples());
+        if (crossover.getCurrentValue() != 0.f) filter.reset();
+        crossover.setCurrentAndTargetValue(0.f);
+        return;
+    }
     if (! crossover.isSmoothing() && crossover.getCurrentValue() == 0.0f)
     {
         for (int ch = 2; ch < width * 2; ++ch)

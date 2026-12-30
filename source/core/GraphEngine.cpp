@@ -468,7 +468,7 @@ juce::Result GraphEngine::selectBuiltIn(std::size_t index, BuiltInType type,
         node = std::make_unique<GateNode>(gates[index], inputTap);
     else if (type == BuiltInType::irReverb)
     {
-        auto verb=std::make_unique<IRReverbNode>(reverbs[index]);
+        auto verb=std::make_unique<IRReverbNode>(reverbs[index],&effects[index].spatial);
         if (auto result=verb->load(a); result.failed()) return result;
         node=std::move(verb);
     }

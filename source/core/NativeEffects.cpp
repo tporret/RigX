@@ -5,6 +5,11 @@
 #include "../dsp/Patina.h"
 #include "../dsp/Fracture.h"
 #include "Silence.h"
+#include "../dsp/Hush.h"
+#include "../dsp/Twin.h"
+#include "../dsp/Sculpt.h"
+#include "../dsp/Ember.h"
+#include "../dsp/Timber.h"
 
 namespace rigx
 {
@@ -589,12 +594,13 @@ struct SpatialNode final : SlotProcess
     void prepare(double rate,int block) override {
         if constexpr(Offset==97) dsp.display=&state.fracture;
         dsp.prepare(rate,block);
+        if constexpr(requires { dsp.duck; }) dsp.duck.prepare(rate);
         if constexpr(Offset==59) state.held=false;
         if constexpr(Offset==66) {
             state.noiseDb=-120; state.suppressionDb=0; state.noiseStatus=0;
         }
     }
-    void resetTail() noexcept override { dsp.reset(); if constexpr(Offset==59) state.held=false; }
+    void resetTail() noexcept override { dsp.reset(); if constexpr(requires { dsp.duck; }) dsp.duck.reset(); if constexpr(Offset==59) state.held=false; }
     int latencySamples() const noexcept override { return dsp.getLatencySamples(); }
     double tailSeconds() const noexcept override
     {
@@ -620,6 +626,7 @@ struct SpatialNode final : SlotProcess
         if(audio.getNumChannels()<2) return;
         auto n=size_t(audio.getNumSamples());
         auto params=read(std::make_index_sequence<Count>{});
+        if constexpr(requires { dsp.duck; }) state.configure<spatialControls[Offset].type>(dsp.duck);
         if constexpr (Offset==72 || Offset==97) dsp.hostBpm=state.hostBpm.load();
         if constexpr (Offset==59) if(state.momentary.load()) params.freeze=1;
         dsp.process({audio.getWritePointer(0),n},{audio.getWritePointer(1),n},params);
@@ -635,7 +642,9 @@ struct SpatialNode final : SlotProcess
 
 struct BucketDelay final : SlotProcess
 {
-    explicit BucketDelay(const Settings::Delay& controls) : s(controls) {}
+    explicit BucketDelay(const Settings& controls) : s(controls.bucketDelay),state(controls.spatial) {}
+    const SpatialState& state;
+    Undertow duck;
     const Settings::Delay& s;
     StereoLine line;
     Pole first, second;
@@ -644,11 +653,13 @@ struct BucketDelay final : SlotProcess
     double tailSeconds() const noexcept override { return 41; } // 0.9 feedback, 600 ms, below -60 dB
     void resetTail() noexcept override
     {
+        duck.reset();
         line.valid = 0;
         first = second = {};
     }
     void prepare(double rate, int) override
     {
+        duck.prepare(rate);
         line.prepare(rate, 600);
         resetTail();
         filter = 1 - std::exp(-twoPi * 3300 / float(rate));
@@ -659,6 +670,7 @@ struct BucketDelay final : SlotProcess
     }
     void process(Audio& audio) noexcept override
     {
+        state.configure<BuiltInType::bucketDelay>(duck);
         mix.setTargetValue(s.mix);
         feedback.setTargetValue(s.feedback);
         const float requested = s.milliseconds();
@@ -672,6 +684,7 @@ struct BucketDelay final : SlotProcess
         }
         for (int i = 0; i < audio.getNumSamples(); ++i)
         {
+            const float gainWet=duck.tick(audio.getSample(0,i),audio.getSample(1,i));
             const float wet = mix.getNextValue(), fb = feedback.getNextValue(), t = fade.getNextValue();
             for (int ch = 0; ch < 2; ++ch)
             {
@@ -679,7 +692,7 @@ struct BucketDelay final : SlotProcess
                 const float echo = std::lerp(line.read(ch, current), line.read(ch, next), t);
                 const float driven = std::tanh(x + fb * echo);
                 line.buffer.setSample(ch, line.cursor, second.low(ch, first.low(ch, driven, filter), filter));
-                audio.setSample(ch, i, std::lerp(x, echo, wet));
+                audio.setSample(ch, i, std::lerp(x, gainWet*echo, wet));
             }
             line.advance();
         }
@@ -781,16 +794,22 @@ std::unique_ptr<SlotProcess> makeNativeEffect(BuiltInType type, NativeSettings& 
         case BuiltInType::crystalsReverseDelay: return std::make_unique<SpatialNode<spatial::CrystalsReverseDelay,20,8>>(s.spatial);
         case BuiltInType::ceiling: return std::make_unique<SpatialNode<spatial::Ceiling,28,3>>(s.spatial);
         case BuiltInType::flux: return std::make_unique<SpatialNode<spatial::Flux,31,12>>(s.spatial);
+        case BuiltInType::timber: return std::make_unique<Timber>(s.spatial);
+        case BuiltInType::ember: return std::make_unique<Ember>(s.spatial);
+        case BuiltInType::sculpt: return std::make_unique<Sculpt>(s.spatial);
+        case BuiltInType::twin: return std::make_unique<Twin>(s.spatial);
         case BuiltInType::bigSqueeze: return std::make_unique<BigSqueeze>(s.spatial);
         case BuiltInType::fracture: return std::make_unique<SpatialNode<Fracture,97,20>>(s.spatial);
         case BuiltInType::patina: return std::make_unique<SpatialNode<Patina,72,25>>(s.spatial);
-        case BuiltInType::silence: return std::make_unique<SpatialNode<spectral::Silence,66,6>>(s.spatial);
+        case BuiltInType::silence:
+            if(s.spatial.hush) return std::make_unique<Hush>(s.spatial);
+            return std::make_unique<SpatialNode<spectral::Silence,66,6>>(s.spatial);
         case BuiltInType::ethereal: return std::make_unique<SpatialNode<spectral::Ethereal,59,7>>(s.spatial);
         case BuiltInType::transpose:
             return std::make_unique<SpatialNode<spectral::Transpose,55,4>>(s.spatial,
                 s.spatial.detail?spectral::Transpose::Quality::Detail:spectral::Transpose::Quality::Live);
         case BuiltInType::nebula: return std::make_unique<SpatialNode<spatial::Nebula,43,12>>(s.spatial);
-        case BuiltInType::bucketDelay: return std::make_unique<BucketDelay>(s.bucketDelay);
+        case BuiltInType::bucketDelay: return std::make_unique<BucketDelay>(s);
         case BuiltInType::verdant:
         case BuiltInType::riot:
         case BuiltInType::velvet:

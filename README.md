@@ -1,14 +1,18 @@
-# RigX 0.5.0
+# RigX v0.9.5
 
-RigX is a Windows guitar rig, effects host and practice tool. Run the standalone app with an audio interface or load RigX as a VST3 effect in a DAW.
+RigX is a free guitar workstation for Windows x64. Play through an audio interface in the standalone app or record through the VST3 effect in your DAW.
 
-**New in 0.5.0**  [Big Squeeze](docs/BIG_SQUEEZE.md) is a three-band stereo compressor. Tame the thump of palm mutes while keeping the pick attack clear.
+[Download RigX v0.9.5 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.9.5/RigX-v0.9.5-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.9.5) · [Changelog](#changelog)
 
-[Download the published RigX v0.5.0 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.5.0/RigX-v0.5.0-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.5.0)
+**New in v0.9.5** — Choose **Equalization > TIMBER** to shape an acoustic pickup with seven body profiles, reduce string squeak and boom, and adjust stereo microphone placement. For your own body impulses, choose **+ New > TIMBER - Dual IR**.
+
+## Installation
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
-The 20 factory presets require six **separate** NAM downloads. Follow the [capture guide](assets/starter_pack/Factory/README.md). The assets root is `Standalone/assets` or `VST3/RigX.vst3/Contents/Resources/assets`. Install captures before copying the plugin. You can build a rig with the native effects without these downloads.
+The 25 factory presets require six **separate** NAM downloads. Follow the [capture guide](assets/starter_pack/Factory/README.md). The assets root is `Standalone/assets` or `VST3/RigX.vst3/Contents/Resources/assets`. Install captures before copying the plugin. You can build a rig with the native effects without these downloads.
+
+Try **23 - Chisel Point** for SCULPT dynamic EQ, **24 - Copper Bloom** for EMBER multiband drive and **25 - Dead Air** for HUSH Live before a high-gain amp.
 
 ## Start playing
 
@@ -44,18 +48,20 @@ Routing templates keep your current input. For a guitar connected to input 1, se
 | Template | Starting signal path |
 | --- | --- |
 | Dual Amp — Hard Left / Right | Full-range mono paths, A hard left and B hard right at full blend. Choose empty paths or select two NAM files in A/B order. |
+| TWIN - Dual Amp L/R | TWIN in PRE sends the original left to A and a humanized double right to B. Choose empty paths or two NAM files. |
 | Dual Amp — Center Blend | Same amp choices with both paths centered at 50% blend each. |
 | Wet / Dry | A carries fully wet Afterglow at 25% blend. B carries dry guitar at 75%. |
 | Wet / Dry / Wet | Patina left and Afterglow right at 25% each, dry guitar centered at 75%. |
 | Parallel Effects | Dry A at 75%, fully wet Patina B and Afterglow C at 25% each. All three are centered. |
 | Bass — Crossover Split | Linkwitz-Riley crossover at 180 Hz. A carries lows and B carries highs, both at full blend. |
 | Acoustic — Dual IR | Choose two WAV impulse responses for a single Baffle block in a serial chain. |
+| TIMBER - Dual IR | TIMBER followed by Baffle with two user-selected WAV impulses. |
 
 **Save \*** marks unsaved rig settings. Click **Save** to update the current personal file or choose **Save As** to write a separate copy. New and factory rigs need a personal filename. Undo and Redo can switch back across a rig replacement, but recorded loop audio cannot be recovered this way. Save your settings before closing the editor.
 
 ## Factory presets
 
-The preset selector and Library include [15 song-inspired rigs and five original PATINA and FRACTURE presets](assets/starter_pack/Factory/README.md) using native RigX effects and six local NAM amp-and-cab captures. See the guide for pickup suggestions, download links and redistribution restrictions.
+The preset selector and Library include [15 song-inspired rigs and ten original showcase presets](assets/starter_pack/Factory/README.md) using native RigX effects and six local NAM amp-and-cab captures. See the guide for pickup suggestions, download links and redistribution restrictions.
 
 ## Live MIDI and MIDI Learn
 
@@ -115,14 +121,24 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 | Family | Blocks |
 | --- | --- |
 | Dynamics | Latch (Noise Gate), Silence, Squeeze, Big Squeeze, Ceiling |
-| Boost, drive and distortion | Lift, Verdant, Honeycomb (Yellow Drive), Riot, Velvet, Chainsaw, NAM Pedal |
-| EQ | Contour |
-| Modulation | Lagoon (Blue Chorus), Dimension, Mach One (Jet Flange), Sunspin (Warm Phase), Flux, PATINA |
+| Boost, drive and distortion | Lift, Verdant, Honeycomb (Yellow Drive), Riot, Velvet, Chainsaw, EMBER, NAM Pedal |
+| EQ | Contour, SCULPT, TIMBER |
+| Modulation | Lagoon (Blue Chorus), Dimension, Mach One (Jet Flange), Sunspin (Warm Phase), Flux, PATINA, TWIN |
 | Delay | Patina (Bucket Delay), Parallax (MicroPitch Delay), Prism (Crystals Reverse Delay), Nebula, FRACTURE |
 | Reverb | Afterglow (Ambient FDN Verb), Ethereal, IR Reverb |
 | Utility | Transpose, Relay (Pre-Amp Looper) |
 | Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), Baffle (Dual-IR Cabinet) |
 | Routing | Fork (Splitter), Alloy (Mixer) |
+
+### TWIN
+
+Try **21 - Rivet Line** for tight Metal doubles or **22 - Glass Horizon** for clean Quad arpeggios. Both use the existing factory captures.
+
+Choose **+ New > TWIN - Dual Amp L/R** and select two NAM captures or empty paths. Add a cab after each amp as needed. For a single guitar, select the mono input your guitar uses. Keep **Width at 100%** and **Mix at 50%** for separate takes. With an existing Dual Amp rig, put **Mod > TWIN** last in PRE and set **Split mode** to **Left / Right**. Keep stereo effects that blend the two channels after the mixer.
+
+- Start with **Studio** for rhythm parts. **Metal** shortens the delay and emphasizes picks. **Loose** allows more timing scatter. **Acoustic** reduces pick and level differences. **Quad** groups the original and three simulated doubles into two pairs.
+- Raise **Tightness** for a shorter gap. **Variation** changes timing and level on detected attacks. **Detune** controls independent pitch drift in cents. **Attack** varies pick emphasis. Turn **Tone** left for darker doubles or right for brighter ones.
+- **Width** narrows the stereo image as you turn it down. **Mix** runs from dry through an even balance to doubles only. Try **Locked riffs** and **Four takes** in the pedal preset menu.
 
 ### Big Squeeze
 
@@ -137,7 +153,7 @@ Each band has its own threshold, ratio, attack, release, makeup gain and stereo-
 - **Mod > PATINA** puts four stereo modules in one slot. Pick a sound for Character, Motion, Space and Texture, then try any of the 24 orders. Use Gesture to loop up to 16 seconds of knob movements or Capture to repeat up to four seconds of input. [PATINA guide](docs/PATINA.md)
 - **Delay > FRACTURE** takes grains from the last 32 seconds of input. Choose from 11 modes, watch the grains on the waveform, and record up to 60 seconds of processed audio in the phrase looper. [FRACTURE guide](docs/FRACTURE.md)
 
-Start with **16 - Polaroid Summer** for cassette wobble or **17 - Backward Sparks** for reverse delay into fuzz. Try **18 - Clockwork Glass** for arpeggios and **19 - Satellite Drift** for octave-down stereo movement. **20 - Cathedral of Dust** combines PATINA's swells and cassette texture with FRACTURE's Bloom. Let a chord ring, engage Hold, then play a melody over it.
+Start with **16 - Polaroid Summer** for cassette wobble or **17 - Backward Sparks** for reverse delay into fuzz. Try **18 - Clockwork Glass** for arpeggios and **19 - Satellite Drift** for octave-down stereo movement. **20 - Cathedral of Dust** combines PATINA's swells and cassette texture with FRACTURE's Bloom. UNDERTOW lowers the cloud by up to 10 dB while you play. Let a chord ring, engage Hold, then play a melody over it.
 
 Presets recall control settings. Record the output in your DAW to keep captured audio, phrase loops or gesture performances.
 
@@ -149,7 +165,15 @@ Choose **Library → Dynamics → Silence**, next to Noise Gate. Put Silence in 
 2. For a fixed profile, mute the strings and click **Learn**. The faceplate switches to **Learned Profile** and shows **LEARNING**. Let it hear just the noise for about a second, then click Learn again. **PROFILED** means the captured spectrum is in use.
 3. **Reduction** caps attenuation at 0–36 dB. Increase **Sensitivity** to suppress more or lower it if quiet notes fade. Raise **Smoothing** for steadier reduction and lower it for faster response. **Mix** blends with the latency-aligned dry signal. Floor shows estimated noise in dBFS, and Reduction shows estimated applied attenuation in dB.
 
-The six controls support DAW automation. When automating capture, set Mode to Learned Profile and switch Learn on only during muted input. A rig saves the settings with Learn off. The measured profile stays in the current block through bypass. A fresh instance or sample-rate change needs a new capture. With no profile, the indicator reads **ADAPTIVE**. Silence adds 1,024 samples (21.33 ms at 48 kHz), including in slot bypass.
+The six shared controls and four Live controls support DAW automation. The saved Engine choice changes latency and is switched from the editor. When automating capture, set Mode to Learned Profile and switch Learn on only during muted input. A rig saves the settings with Learn off. The measured profile stays in the current block through bypass. A fresh instance or sample-rate change needs a new capture. With no profile, the indicator reads **ADAPTIVE**. Spectral remains the default for older rigs and adds 1,024 samples (21.33 ms at 48 kHz), including in slot bypass.
+
+#### HUSH Live
+
+Select **Engine > HUSH Live** for zero added processing latency. Other pedals and the audio interface can still add delay. Switching engines clears the session profile. Learn again after switching. HUSH measures four stereo-linked bands and protects fast attacks and decaying notes.
+
+- Start with **Gate** off. Raise its threshold only if you need quieter gaps. The gate can attenuate beyond Reduction.
+- Raise **Pick** to preserve the front of a note. Raise **Sustain** for longer ringing chords. Lower Sustain for tighter stops.
+- Turn **Delta** on to hear the input minus the processed output, including Mix and Gate. If you hear too much guitar, lower Sensitivity or Reduction, ease the gate or increase protection. Turn Delta off before playing or saving your rig.
 
 ### Ethereal
 
@@ -224,6 +248,28 @@ ctest --test-dir build-release -C Release --output-on-failure
 Find the outputs under `build-release/RigX_artefacts/Release/` in `Standalone/RigX.exe` and `VST3/RigX.vst3`. Copy the entire VST3 bundle to install it.
 
 The [portable C++20 spatial library](source/dsp/spatial/README.md) includes independent build instructions. See the [manifest schema](docs/MANIFEST_SCHEMA.md) for effect descriptors.
+
+## Changelog
+
+### v0.9.5 — Windows x64 release
+
+- Added [TIMBER](docs/TIMBER.md) for acoustic guitar and a dual-IR routing template.
+- Includes all changes since v0.5.0, bringing the factory collection to 25 rigs. Try TWIN on **21 - Rivet Line** and **22 - Glass Horizon**.
+
+### Development milestones included in v0.9.5
+
+- **v0.9.0** — [UNDERTOW](docs/UNDERTOW.md) ducks six delay and reverb returns as you play. Pause between phrases on **20 - Cathedral of Dust** to hear the ambience rise.
+- **v0.8.5** — HUSH Live adds four-band noise reduction with zero added latency, pick and sustain protection, an optional gate and Delta monitoring.
+- **v0.8.0** — [EMBER](docs/EMBER.md) adds three bands of saturation, compression and parallel mixing for guitar and bass.
+- **Earlier changes since v0.5.0** — [SCULPT](docs/SCULPT.md) adds eight dynamic EQ bands and a stereo spectrum display. [TWIN](#twin) creates a humanized double for dual-amp rigs.
+
+### Previous releases
+
+- **v0.5.0** — Added [Big Squeeze](docs/BIG_SQUEEZE.md) three-band stereo compression and [pedal tools](docs/PEDAL_TOOLS.md).
+- **v0.4.0** — Added [PATINA](docs/PATINA.md), [FRACTURE](docs/FRACTURE.md) and five factory rigs.
+- **v0.3.0** — Added stereo peak meters, NAM Pedal and IR Reverb.
+- **v0.2.0** — Added routing templates, rig management and editable Jam charts.
+- **v0.1.0** — First Windows x64 release with standalone and VST3 builds.
 
 ## License
 

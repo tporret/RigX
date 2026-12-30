@@ -48,8 +48,9 @@ void CrystalsReverseDelay::process(std::span<float> l,std::span<float> r,Params 
             c.line.push(dry[i]+feedback*std::tanh(wet[i]));
         }
         float mid=.5f*(wet[0]+wet[1]);
-        l[n]=std::lerp(l[n],std::lerp(mid,wet[0],spread),mix);
-        r[n]=std::lerp(r[n],std::lerp(mid,wet[1],spread),mix);
+        const float duckGain=duck.tick(l[n],r[n]);
+        l[n]=std::lerp(l[n],duckGain*std::lerp(mid,wet[0],spread),mix);
+        r[n]=std::lerp(r[n],duckGain*std::lerp(mid,wet[1],spread),mix);
         phase=next>=1?next-1:next;
         fresh=false;
     }

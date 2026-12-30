@@ -1,4 +1,5 @@
 #pragma once
+#include "../dsp/Undertow.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -10,8 +11,8 @@ namespace rigx
 {
 enum class BuiltInType { empty, gate, dualIR, splitter, mixer, nam, aidax, hosted,
                          squeeze, lift, verdant, riot, velvet, contour, yellowDrive, chainsaw,
-                         blueChorus, dimension, jetFlange, warmPhase, bucketDelay, looper, ambientFdnVerb, microPitchDelay, crystalsReverseDelay, ceiling, flux, nebula, transpose, ethereal, silence, namPedal, irReverb, patina, fracture, bigSqueeze };
-enum class SplitMode { simple, crossover };
+                         blueChorus, dimension, jetFlange, warmPhase, bucketDelay, looper, ambientFdnVerb, microPitchDelay, crystalsReverseDelay, ceiling, flux, nebula, transpose, ethereal, silence, namPedal, irReverb, patina, fracture, bigSqueeze, twin, sculpt, ember, timber };
+enum class SplitMode { simple, crossover, leftRight };
 
 struct GateSettings
 {
@@ -106,10 +107,11 @@ struct ReverbIRSettings
     std::atomic<float> input{0},level{0},mix{0.25f},delay{0},decay{1},lowCut{80},highCut{12000};
 };
 
+struct SpatialState;
 class IRReverbNode final : public SlotProcess
 {
 public:
-    explicit IRReverbNode(const ReverbIRSettings& s) : controls(s) {}
+    explicit IRReverbNode(const ReverbIRSettings& s,const SpatialState* p=nullptr) : controls(s),spatial(p) {}
     juce::Result load(const juce::File&);
     void prepare(double,int) override;
     void process(juce::AudioBuffer<float>&) noexcept override;
@@ -118,6 +120,8 @@ public:
 private:
     using Engine=juce::dsp::Convolution;
     const ReverbIRSettings& controls;
+    const SpatialState* spatial;
+    Undertow duck;
     static constexpr int partition=512;
     juce::dsp::ConvolutionMessageQueue queue;
     Engine lanes[4]{{Engine::NonUniform{partition},queue},{Engine::NonUniform{partition},queue},

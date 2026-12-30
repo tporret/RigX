@@ -32,7 +32,7 @@ struct Slot
 // One producer (audio thread), one reader (editor). The UI requests one
 // frame at a time. A hidden editor consumes no continuous analysis CPU.
 struct PedalMonitor {
-    static constexpr int size=1024;
+    static constexpr int size=2048;
     enum State { idle, collecting, ready };
     std::atomic<int> state{idle};
     float samples[2][size]{};
@@ -113,7 +113,9 @@ public:
         const T& operator[](std::size_t i) const { return *order[i].load(); }
         void exchange(std::size_t a, std::size_t b) { order[a] = order[b].exchange(order[a].load()); }
     private:
-        std::array<T, slotCount> storage {};
+        // Allocate once at graph construction. Large parameter banks must not
+        // consume the host thread stack during preset preparation and recall.
+        std::unique_ptr<T[]> storage = std::make_unique<T[]>(slotCount);
         std::array<std::atomic<T*>, slotCount> order {};
     };
     Bank<GateSettings> gates;

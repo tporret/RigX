@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "ember",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "low_split",
+          "value": 0.27272727
+        },
+        {
+          "id": "high_split",
+          "value": 0.27777778
+        },
+        {
+          "id": "quality_os",
+          "value": 1
+        },
+        {
+          "id": "match",
+          "value": 1
+        },
+        {
+          "id": "mix",
+          "value": 0.85
+        },
+        {
+          "id": "low_mode",
+          "value": 0.75
+        },
+        {
+          "id": "low_drive",
+          "value": 0.13888889
+        },
+        {
+          "id": "low_tone",
+          "value": 0.48
+        },
+        {
+          "id": "low_level",
+          "value": 0.66666667
+        },
+        {
+          "id": "low_mix",
+          "value": 0.35
+        },
+        {
+          "id": "low_comp",
+          "value": 0.05
+        },
+        {
+          "id": "low_solo",
+          "value": 0
+        },
+        {
+          "id": "low_bypass",
+          "value": 0
+        },
+        {
+          "id": "mid_mode",
+          "value": 0.5
+        },
+        {
+          "id": "mid_drive",
+          "value": 0.52777778
+        },
+        {
+          "id": "mid_tone",
+          "value": 0.57
+        },
+        {
+          "id": "mid_level",
+          "value": 0.66666667
+        },
+        {
+          "id": "mid_mix",
+          "value": 0.83
+        },
+        {
+          "id": "mid_comp",
+          "value": 0.22
+        },
+        {
+          "id": "mid_solo",
+          "value": 0
+        },
+        {
+          "id": "mid_bypass",
+          "value": 0
+        },
+        {
+          "id": "high_mode",
+          "value": 0.0
+        },
+        {
+          "id": "high_drive",
+          "value": 0.25
+        },
+        {
+          "id": "high_tone",
+          "value": 0.34
+        },
+        {
+          "id": "high_level",
+          "value": 0.66666667
+        },
+        {
+          "id": "high_mix",
+          "value": 0.65
+        },
+        {
+          "id": "high_comp",
+          "value": 0.15
+        },
+        {
+          "id": "high_solo",
+          "value": 0
+        },
+        {
+          "id": "high_bypass",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://MTCH HD30 II Edge FAT CAB.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.4166667
+        },
+        {
+          "id": "Output",
+          "value": 0.5
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.4166667
+        },
+        {
+          "id": "High",
+          "value": 0.5833333
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "ambientFdnVerb",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mix",
+          "value": 0.16
+        },
+        {
+          "id": "pre_delay",
+          "value": 0.14
+        },
+        {
+          "id": "decay",
+          "value": 0.0436975
+        },
+        {
+          "id": "freeze",
+          "value": 0
+        },
+        {
+          "id": "mod_rate",
+          "value": 0.05
+        },
+        {
+          "id": "mod_depth",
+          "value": 0.18
+        },
+        {
+          "id": "diffusion",
+          "value": 0.83
+        },
+        {
+          "id": "damping",
+          "value": 0.3882353
+        },
+        {
+          "id": "hpf",
+          "value": 0.16
+        },
+        {
+          "id": "gravity",
+          "value": 0.4111111
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

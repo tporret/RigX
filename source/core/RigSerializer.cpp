@@ -68,10 +68,10 @@ std::vector<Binding> collectBindings(GraphEngine& graph, std::size_t i, BuiltInT
         if (type == BuiltInType::splitter && width == 2)
         {
             auto& mode = settings.split.mode;
-            list.push_back({ "mode", "Split mode", "selector", { "Simple Y", "Linkwitz-Riley" },
-                [&mode] { return mode == SplitMode::simple ? 0.f : 1.f; },
-                [&mode](float v) { mode = v < 0.5f ? SplitMode::simple : SplitMode::crossover; },
-                [&mode] { return juce::String(mode == SplitMode::simple ? "Full range" : "Crossover"); } });
+            list.push_back({ "mode", "Split mode", "selector", { "Simple Y", "Left / Right", "Linkwitz-Riley" },
+                [&mode] { return mode == SplitMode::simple ? 0.f : mode == SplitMode::leftRight ? .5f : 1.f; },
+                [&mode](float v) { mode = v < .25f ? SplitMode::simple : v < .75f ? SplitMode::leftRight : SplitMode::crossover; },
+                [&mode] { return juce::String(mode == SplitMode::simple ? "Full range" : mode == SplitMode::leftRight ? "Left / Right" : "Crossover"); } });
             knob("Frequency", settings.split.frequencyHz, 10, 20000, " Hz");
         }
         for (int path = 0; path < width; ++path)
@@ -116,26 +116,48 @@ std::vector<Binding> collectBindings(GraphEngine& graph, std::size_t i, BuiltInT
             [&l] { return juce::String(l.syncMode == Mode::LooperFirst ? "Looper First" : "Drums First"); } });
         return list;
     }
+    auto appendSpatial=[&](SpatialState& state) {
+        for(size_t j=0;j<spatialCount;++j)
+        {
+            const auto& spec=spatialControls[j];
+            if(spec.type!=type) continue;
+            list.push_back({spec.id,spec.label,spec.toggle()?"toggle":spec.selector()?"selector":"knob",spec.options(),
+                [&state,j] { return state.params[j].load(); },
+                [&state,j](float v) { state.set(j,v); },
+                [&state,j] { return spatialControls[j].text(state.params[j],state.wide()); },
+                graph.spatialHost[i][j], [&state,j](float x) {
+                    const auto& c=spatialControls[j];
+                    return c.normalize(x,state.wide());
+                }});
+        }
+    };
     if (nativeEffect(type))
     {
         auto& s = initial ? initial->effects : graph.effects[i];
         if (isSpatial(type))
         {
             auto& state=s.spatial;
-            for(size_t j=0;j<spatialCount;++j)
-            {
-                const auto& spec=spatialControls[j];
-                if(spec.type!=type) continue;
-                list.push_back({spec.id,spec.label,spec.toggle()?"toggle":spec.selector()?"selector":"knob",spec.options(),
-                    [&state,j] { return state.params[j].load(); },
-                    [&state,j](float v) { state.set(j,v); },
-                    [&state,j] { return spatialControls[j].text(state.params[j],state.wide()); },
-                    graph.spatialHost[i][j], [&state,j](float x) {
-                        const auto& c=spatialControls[j];
-                        const auto lo=c.value(0,state.wide());
-                        return (x-lo)/(c.value(1,state.wide())-lo);
-                    }});
-            }
+            appendSpatial(state);
+            // Latency changes require graph replacement on the message thread.
+            if(type==BuiltInType::silence)
+                list.push_back({"engine","Engine","selector",{"Spectral","HUSH Live"},
+                    [&state]{return float(state.hush);},
+                    [&graph,&state,i](float v) {
+                        const bool live=v>=.5f;
+                        if(live==state.hush) return;
+                        state.hush=live;
+                        if(graph.getSlots()[i].type!=BuiltInType::silence) return;
+                        auto* old=graph.pedalMonitor(i);
+                        const bool side=old && old->sideB;
+                        std::vector<float> alternate;
+                        if(old) alternate=std::move(old->alternate);
+                        if(graph.selectBuiltIn(i,BuiltInType::silence).failed()) state.hush=!live;
+                        if(auto* current=graph.pedalMonitor(i)) {
+                            current->alternate=std::move(alternate);
+                            current->sideB=side;
+                        }
+                    },
+                    [&state]{return juce::String(state.hush?"HUSH Live":"Spectral");}});
             if(type==BuiltInType::transpose)
                 list.push_back({"quality","Quality","selector",{"Live 1024","Detail 2048"},
                     [&state]{ return state.detail?1.f:0.f; },
@@ -214,6 +236,7 @@ std::vector<Binding> collectBindings(GraphEngine& graph, std::size_t i, BuiltInT
             knob("Echo", d.mix, 0, 1, "");
             toggle("Range", d.extended);
             list.back().display = [&d] { return juce::String(d.extended ? "600 ms" : "300 ms"); };
+            appendSpatial(s.spatial);
         }
         else if (type == BuiltInType::contour)
         {
@@ -285,6 +308,7 @@ std::vector<Binding> collectBindings(GraphEngine& graph, std::size_t i, BuiltInT
         knob("High cut",v.highCut,0,20000," Hz");
         knob("Mix",v.mix,0,1,"");
         knob("Level",v.level,-24,12," dB");
+        appendSpatial(initial?initial->effects.spatial:graph.effects[i].spatial);
     }
     if (type == BuiltInType::dualIR)
     {
@@ -337,7 +361,7 @@ namespace
 const juce::StringArray kinds { "empty", "gate", "dualIR", "splitter", "mixer", "nam", "aidax", "hosted",
                                 "squeeze", "lift", "verdant", "riot", "velvet", "contour",
                                 "yellowDrive", "chainsaw", "blueChorus", "dimension", "jetFlange",
-                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze" };
+                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze", "twin", "sculpt", "ember", "timber" };
 
 std::vector<Binding> routingControls(GraphEngine& graph, const RoutingPlan& plan)
 {
@@ -643,7 +667,7 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                 }
                 if (p.replace && p.type==BuiltInType::irReverb)
                 {
-                    auto node=std::make_unique<IRReverbNode>(graph.reverbs[i]);
+                    auto node=std::make_unique<IRReverbNode>(graph.reverbs[i],&graph.effects[i].spatial);
                     if (auto r=node->load(p.a); r.failed()) return r;
                     p.cabinet=std::move(node);
                 }
@@ -659,6 +683,31 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                 entry->setProperty("id",spatialControls[j].id);
                 entry->setProperty("value",spatialControls[j].normal());
                 p.parameters.append(juce::var(entry));
+            }
+        }
+        if(p.type==BuiltInType::silence && p.parameters.size()==6) {
+            p.parameters=p.parameters.clone();
+            for(size_t j=6;j<p.controls.size();++j) {
+                auto* entry=new juce::DynamicObject();
+                entry->setProperty("id",p.controls[j].id);
+                entry->setProperty("value",j==10?0.f:spatialControls[hushStart+j-6].normal());
+                p.parameters.append(juce::var(entry));
+            }
+        }
+        // Older rigs have no UNDERTOW controls. Explicitly reset the six
+        // values even if the same slot already holds a ducked effect.
+        if(auto start=duckIndex(p.type); start<spatialCount) {
+            const auto* entries=p.parameters.getArray();
+            if(std::none_of(entries->begin(),entries->end(),[](const auto& e){
+                return e["id"].toString().startsWith("duck_");
+            })) {
+                p.parameters=p.parameters.clone();
+                for(size_t j=start;j<start+6;++j) {
+                    auto* entry=new juce::DynamicObject();
+                    entry->setProperty("id",spatialControls[j].id);
+                    entry->setProperty("value",spatialControls[j].normal());
+                    p.parameters.append(juce::var(entry));
+                }
             }
         }
         if (isSpatial(p.type) && p.parameters.size()!=int(p.controls.size()))
@@ -711,6 +760,10 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
             graph.setSlotBypassed(i,bool(item["bypassed"]));
             continue;
         }
+        if(p.replace && p.type==BuiltInType::silence)
+            for(const auto& entry:*p.parameters.getArray())
+                if(entry["id"].toString()=="engine")
+                    graph.effects[i].spatial.hush=float(entry["value"])>=.5f;
         // Build a recalled Transpose node once at its saved latency.
         if(p.replace && p.type==BuiltInType::transpose)
             for(const auto& entry:*p.parameters.getArray())

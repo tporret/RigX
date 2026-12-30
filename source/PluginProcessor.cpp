@@ -32,8 +32,7 @@ public:
         if(spec.selector()) return float(std::max(0,spec.options().indexOf(text,true)))/spec.high;
         if(spec.toggle()) return float(text.equalsIgnoreCase("On") || text.getFloatValue()>=.5f);
         bool wide=state().wide();
-        float lo=spec.value(0,wide);
-        return std::clamp((text.getFloatValue()-lo)/(spec.value(1,wide)-lo),0.f,1.f);
+        return std::clamp(spec.normalize(text.getFloatValue(),wide),0.f,1.f);
     }
 };
 }
@@ -43,7 +42,7 @@ RigXAudioProcessor::RigXAudioProcessor()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true))
 {
-    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,72}, {72,97}, {97,rigx::bigSqueezeStart}, {rigx::bigSqueezeStart,rigx::squeezeExtras}, {rigx::squeezeExtras,rigx::spatialCount}})
+    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,72}, {72,97}, {97,rigx::bigSqueezeStart}, {rigx::bigSqueezeStart,rigx::squeezeExtras}, {rigx::squeezeExtras,rigx::twinStart}, {rigx::twinStart,rigx::sculptStart}, {rigx::sculptStart,rigx::emberStart}, {rigx::emberStart,rigx::hushStart}, {rigx::hushStart,rigx::undertowStart}, {rigx::undertowStart,rigx::timberStart}, {rigx::timberStart,rigx::spatialCount}})
     for(size_t s=0;s<rigx::GraphEngine::slotCount;++s)
         for(size_t i=range.first;i<range.second;++i)
         {

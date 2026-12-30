@@ -1,4 +1,5 @@
 #pragma once
+#include "../Undertow.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -54,6 +55,9 @@ protected:
 };
 
 class AmbientFdnVerb : public Processor {
+public:
+    rigx::Undertow duck;
+private:
     std::array<Ring,8> line;
     Ring pre[2], diffuser[2][3];
     Filter low[8], bass[8];
@@ -88,6 +92,9 @@ public:
 };
 
 class CrystalsReverseDelay : public Processor {
+public:
+    rigx::Undertow duck;
+private:
     struct Grain { double age=1, step=1; };
     struct Channel {
         Ring line, smear;

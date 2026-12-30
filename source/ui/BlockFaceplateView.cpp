@@ -1,6 +1,7 @@
 #include "BlockFaceplateView.h"
 #include "CalibrationPanel.h"
 #include "PedalPresets.h"
+#include "PedalSpectrum.h"
 #include "LooperPanel.h"
 #include "FaceplateArt.h"
 #include "CustomLookAndFeel.h"
@@ -27,6 +28,7 @@ Place place(rigx::BuiltInType type, const juce::String& label)
     };
     switch (type)
     {
+        case T::sculpt: return { "SCULPT", head.getIntValue()>0?rest:label };
         case T::mixer:
             return { "Path " + head, rest == "Phase invert" ? "Phase" : rest };
         case T::splitter:
@@ -53,6 +55,13 @@ Place place(rigx::BuiltInType type, const juce::String& label)
             if (label == "Gate")
                 return { "Gate", "Enable" };
             return { any({ "Low", "High" }) ? "Tone" : "Gain", label };
+        case T::twin:
+            return { any({"Width","Tone","Mix"}) ? "Stereo" : "Performance", label };
+        case T::timber:
+            return {any({"Profile","Body","Boom"})?"Guitar":any({"De-Quack","Squeak","Air"})?"Strings":"Microphones",label};
+        case T::ember:
+            if(head=="Low" || head=="Mid" || head=="High") return {head,rest};
+            return {"Master",label};
         case T::bigSqueeze:
             if(head=="Low" || head=="Mid" || head=="High") return {head,rest};
             return {any({"Mix","Output","Delta"})?"Master":"Crossover",label};
@@ -76,6 +85,8 @@ Place place(rigx::BuiltInType type, const juce::String& label)
                     any({"Texture","Wear","Flutter","Amount"})?"Texture":
                     any({"Tempo","Sync","Tap","Gesture","Capture"})?"Performance":"Master",label};
         case T::silence:
+            if(label=="Engine") return {"Engine",label};
+            if(any({"Gate","Pick","Sustain","Delta"})) return {"HUSH Live",label};
             return {any({"Learn","Mode"})?"Noise profile":label=="Mix"?"Output":"Suppression",label};
         case T::ethereal:
             return {any({"Freeze","Smear","Spectral Shift"})?"Atmosphere":
@@ -176,6 +187,8 @@ struct BlockFaceplateView::Dial final : juce::Component
                 if(param.id.endsWith("_upward")) button.setTooltip("Lift quiet notes below threshold. Use Ratio above 1:1. Maximum boost 12 dB.");
                 if(param.id=="delta") button.setTooltip("Hear the difference between dry and processed bands. Silence means no change.");
             }
+            if(panel.panelType==rigx::BuiltInType::silence && param.id=="delta")
+                button.setTooltip("HUSH Live: hear only the removed signal. Back off if you hear too much guitar.");
             if(param.id=="learn" && !panel.bound) {
                 button.setTooltip("Mute strings, latch Learn, then switch it off to keep the profile.");
                 button.setColour(juce::TextButton::buttonOnColourId,gold);
@@ -209,6 +222,8 @@ struct BlockFaceplateView::Dial final : juce::Component
         {
             addAndMakeVisible(menu);
             menu.setName(param.label);
+            if(panel.panelType==rigx::BuiltInType::silence && param.id=="engine")
+                menu.setTooltip("Spectral adds 1024 samples. HUSH Live adds none. Switching clears the learned profile.");
             menu.setTitle(param.label);
             menu.addItemList(param.choices, 1);
             menu.onChange = [this] { change(float(menu.getSelectedItemIndex()) / float(param.choices.size() - 1)); };
@@ -308,6 +323,11 @@ struct BlockFaceplateView::Dial final : juce::Component
             if (!dragging) host->endChangeGesture();
         }
         else param.write(v);
+        if(!panel.bound && panel.panelType==rigx::BuiltInType::silence && param.id=="engine") {
+            panel.resized();
+            panel.viewport.repaint();
+            panel.repaint();
+        }
         sync();
     }
 
@@ -381,9 +401,9 @@ struct BlockFaceplateView::Tools final : juce::Component
     juce::ComboBox menu;
     std::vector<rigx::PedalPreset> patches;
     std::vector<float> lastPatch;
-    juce::dsp::FFT fft{10};
-    std::array<float,2048> work{};
-    std::array<float,48> bars{};
+    double spectrumRate=48000;
+    rigx::PedalSpectrum analyzer;
+    rigx::PedalSpectrum::Bars bars{}, targets{};
     juce::Rectangle<int> meter;
     float reduction=0;
     bool showGR=false;
@@ -393,14 +413,14 @@ struct BlockFaceplateView::Tools final : juce::Component
         return i==0?gold:i==1?mint:juce::Colour(0xff96bcff);
     }
     float splitHz(int i) const {
-        auto& spec=rigx::spatialControls[rigx::bigSqueezeStart+size_t(i)];
+        auto& spec=rigx::spatialControls[(owner.panelType==T::ember?rigx::emberStart:rigx::bigSqueezeStart)+size_t(i)];
         return spec.value(owner.controls[size_t(i)]->param.read(),false);
     }
     float marker(int i) const {
         return spectrum.getX()+spectrum.getWidth()*std::log(splitHz(i)/40.f)/std::log(500.f);
     }
     int hit(int x,int y) const {
-        if(owner.panelType!=T::bigSqueeze || owner.controls.size()<2 || !spectrum.contains(x,y)) return -1;
+        if((owner.panelType!=T::bigSqueeze && owner.panelType!=T::ember) || owner.controls.size()<2 || !spectrum.contains(x,y)) return -1;
         int i=std::abs(marker(0)-x)<std::abs(marker(1)-x)?0:1;
         return std::abs(marker(i)-x)<=12 ? i : -1;
     }
@@ -484,7 +504,7 @@ struct BlockFaceplateView::Tools final : juce::Component
             auto& p=d.param;
             if(!p.write || !std::isfinite(v[i]) || std::abs(p.read()-v[i])<.000001f) continue;
             if(!owner.bound && (p.id=="phrase" || p.id=="capture" || p.id=="gesture" ||
-               p.id=="learn" || p.id=="tap" || p.id=="quality" || p.id=="Interface")) continue;
+               p.id=="learn" || p.id=="tap" || p.id=="quality" || p.id=="engine" || p.id=="Interface")) continue;
             if(!started && owner.beforeEdit) owner.beforeEdit();
             started=true;
             d.change(juce::jlimit(0.f,1.f,v[i]),true);
@@ -508,7 +528,7 @@ struct BlockFaceplateView::Tools final : juce::Component
     void attach() {
         auto* m=monitor();
         if(!m || owner.controls.empty()) return;
-        bars.fill(0);
+        bars.fill(0); targets.fill(0);
         reduction=0;
         buttons(m->sideB);
         patches=rigx::pedalPresets(owner.panelType);
@@ -543,24 +563,14 @@ struct BlockFaceplateView::Tools final : juce::Component
             else db=owner.panelType==T::silence?s.suppressionDb.load():s.reduction.load();
         }
         reduction=std::max(db,reduction-1.2f);
-        for(auto& x:bars) x=std::max(0.f,x-.055f);
         if(bypass) reduction=0;
         const int state=m->state.load(std::memory_order_acquire);
-        if(state==rigx::PedalMonitor::ready && !bypass && m->rate>0) {
-            // Peak of the two spectra preserves out-of-phase stereo content.
-            for(auto& ch:m->samples) {
-                for(int i=0;i<1024;++i)
-                    work[i]=ch[i]*(.5f-.5f*std::cos(juce::MathConstants<float>::twoPi*i/1024));
-                fft.performFrequencyOnlyForwardTransform(work.data(),true);
-                for(int i=1;i<=512;++i) {
-                    double hz=m->rate*i/1024;
-                    if(hz>20000) break;
-                    int bin=juce::jlimit(0,47,int(48*std::log(hz/40)/std::log(500.)));
-                    float level=juce::Decibels::gainToDecibels(work[i]/256.f,-72.f);
-                    bars[size_t(bin)]=std::max(bars[size_t(bin)],std::min(1.f,1+level/72));
-                }
-            }
-        }
+        if(state==rigx::PedalMonitor::ready && !bypass && m->rate>0)
+            { spectrumRate=m->rate; targets=analyzer.measure(*m); }
+        else
+            for(auto& x:targets) x=std::max(0.f,x-.025f);
+        for(size_t i=0;i<bars.size();++i)
+            bars[i]=std::lerp(bars[i],targets[i],targets[i]>bars[i]?.72f:.24f);
         if(state!=rigx::PedalMonitor::collecting)
             m->state.store(bypass?rigx::PedalMonitor::idle:rigx::PedalMonitor::collecting,std::memory_order_release);
         repaint();
@@ -579,8 +589,19 @@ struct BlockFaceplateView::Tools final : juce::Component
         spectrum={};
         if(r.getWidth()<80) return;
         g.setFont(ui::caps(10));
-        const bool multi=owner.panelType==T::bigSqueeze && owner.controls.size()>=32;
-        if(multi) {
+        if(owner.panelType==T::sculpt) {
+            g.setColour(mint);
+            g.drawText("SCULPT    /    DYNAMIC EQ",r,juce::Justification::centredRight);
+            return;
+        }
+        const bool ember=owner.panelType==T::ember && owner.controls.size()==29;
+        const bool multi=ember || (owner.panelType==T::bigSqueeze && owner.controls.size()>=32);
+        if(ember) {
+            if(owner.controls[11]->param.read()>.5f || owner.controls[19]->param.read()>.5f || owner.controls[27]->param.read()>.5f) {
+                g.setColour(gold);
+                g.drawText("SOLO",r.removeFromRight(48),juce::Justification::centred);
+            }
+        } else if(multi) {
             auto& s=owner.graph.effects[owner.index].spatial;
             const bool delta=s.params[rigx::squeezeDelta]>=.5f;
             const bool solo=s.params[rigx::squeezeExtras+2]>=.5f || s.params[rigx::squeezeExtras+6]>=.5f ||
@@ -625,6 +646,18 @@ struct BlockFaceplateView::Tools final : juce::Component
             float h=bars[i]*(r.getHeight()-3);
             g.fillRect(r.getX()+step*i,r.getBottom()-1-h,std::max(.75f,step-1),h);
         }
+        for(int hz:{100,1000,10000}) {
+            int x=r.getX()+juce::roundToInt(r.getWidth()*std::log(hz/40.f)/std::log(500.f));
+            g.setColour(juce::Colours::white.withAlpha(.35f));
+            g.drawVerticalLine(x,float(r.getY()),float(r.getBottom()));
+            if(!multi && r.getWidth()>270) {
+                juce::Rectangle<int> label(x-14,r.getY(),28,13);
+                g.setColour(base.withAlpha(.78f));
+                g.fillRoundedRectangle(label.toFloat(),2);
+                g.setColour(text);
+                g.drawText(hz==100?"100":hz==1000?"1k":"10k",label,juce::Justification::centred);
+            }
+        }
         if(multi) for(int i=0;i<2;++i) {
             int x=juce::roundToInt(marker(i));
             g.setColour(juce::Colours::white);
@@ -653,6 +686,142 @@ struct BlockFaceplateView::Strip final : juce::Component
 {
     explicit Strip(BlockFaceplateView& o) : owner(o) {}
 
+    int band=0;
+    bool nodeDrag=false, listening=false;
+    juce::Rectangle<float> plot;
+    bool sculpt() const { return owner.panelType==rigx::BuiltInType::sculpt && owner.controls.size()==68; }
+    float read(int i) const { return owner.controls[i]->param.read(); }
+    float units(int i) const { return rigx::spatialControls[rigx::sculptStart+i].value(read(i),false); }
+    auto& state() const { return owner.graph.effects[owner.index].spatial; }
+    juce::Point<float> node(int i) const {
+        return {plot.getX()+plot.getWidth()*read(8*i),plot.getBottom()-plot.getHeight()*read(8*i+1)};
+    }
+    void layoutSculpt() {
+        const int w=getWidth(), h=getHeight();
+        plot={38.f,38.f,float(w-72),float(h-162)};
+        for(int j=0;j<68;++j) {
+            auto& d=*owner.controls[j];
+            const int cell=j<64?j%8:j-56;
+            d.setVisible(j>=64 || j/8==band);
+            if(d.isVisible()) d.setBounds(cell*w/12,h-96,w/12,92);
+        }
+        repaint();
+    }
+    void finishNode() {
+        if(listening) state().audition=0;
+        if(nodeDrag && sculpt()) for(int j:{0,1}) owner.controls[8*band+j]->slider.onDragEnd();
+        listening=nodeDrag=false;
+    }
+    void mouseDown(const juce::MouseEvent& e) override {
+        if(!sculpt()) return;
+        if(e.y<26 && e.x>=6 && e.x<246) {
+            band=(e.x-6)/30;
+            layoutSculpt();
+            return;
+        }
+        if(!plot.expanded(12).contains(e.position)) return;
+        float best=14;
+        int hit=-1;
+        for(int i=0;i<8;++i) {
+            float dist=node(i).getDistanceFrom(e.position);
+            if(dist<best || (dist==best && i==band)) { best=dist; hit=i; }
+        }
+        if(hit<0) return;
+        band=hit;
+        layoutSculpt();
+        if(e.mods.isRightButtonDown()) {
+            listening=true;
+            state().audition=band+1;
+        }
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if(!sculpt() || !plot.expanded(12).contains(e.getMouseDownPosition().toFloat()) ||
+           (node(band).getDistanceFrom(e.getMouseDownPosition().toFloat())>14 && !nodeDrag)) return;
+        if(!nodeDrag) {
+            nodeDrag=true;
+            if(owner.beforeEdit) owner.beforeEdit();
+            for(int i:{0,1}) owner.controls[band*8+i]->slider.onDragStart();
+        }
+        const float x=(e.position.x-plot.getX())/plot.getWidth();
+        const float y=(plot.getBottom()-e.position.y)/plot.getHeight();
+        owner.controls[band*8]->change(std::clamp(x,0.f,1.f),true);
+        if(!listening) owner.controls[band*8+1]->change(std::clamp(y,0.f,1.f),true);
+        repaint();
+    }
+    void mouseUp(const juce::MouseEvent&) override { finishNode(); }
+    void paintSculpt(juce::Graphics& g) {
+        g.fillAll(base);
+        g.setFont(ui::caps(11));
+        const int solo=listening?band+1:juce::roundToInt(units(67));
+        for(int i=0;i<8;++i) {
+            juce::Rectangle<int> tab(6+i*30,2,27,21);
+            g.setColour(i==band?mint:control);
+            g.fillRoundedRectangle(tab.toFloat(),4);
+            g.setColour(i==band?base:text);
+            g.drawText(juce::String(i+1),tab,juce::Justification::centred);
+        }
+        g.setColour(text);
+        g.drawText("DRAG  Hz / dB     RIGHT-HOLD  Listen",254,0,255,25,juce::Justification::centredLeft);
+        g.setColour(solo?gold:mint);
+        const auto label=solo?"SOLO "+juce::String(solo):"BAND "+juce::String(band+1);
+        g.drawText(label+"    CUT "+juce::String(state().sculptCut[band].load(),1)+" dB    AUTO "+
+                   juce::String(state().sculptTrim.load(),1)+" dB",500,0,getWidth()-510,25,juce::Justification::centredRight);
+        g.setColour(panel);
+        g.fillRect(plot);
+        const float dx=plot.getWidth()/48;
+        g.setColour(mint.withAlpha(.19f));
+        for(int i=0;i<48;++i) {
+            float h=owner.tools->bars[i]*plot.getHeight();
+            g.fillRect(plot.getX()+dx*i,plot.getBottom()-h,dx-1,h);
+        }
+        g.setColour(muted);
+        for(int f:{40,100,250,500,1000,2000,5000,10000,20000}) {
+            int x=juce::roundToInt(plot.getX()+plot.getWidth()*std::log(f/40.f)/std::log(500.f));
+            g.setColour(rule); g.drawVerticalLine(x,plot.getY(),plot.getBottom());
+            g.setColour(muted);
+            g.drawText(f<1000?juce::String(f):juce::String(f/1000)+"k",x-22,int(plot.getBottom())+10,44,16,juce::Justification::centred);
+        }
+        for(int db:{-12,-6,0,6,12}) {
+            int y=int(plot.getCentreY()-db*plot.getHeight()/30);
+            g.setColour(db?rule:muted);
+            g.drawHorizontalLine(y,plot.getX(),plot.getRight());
+            g.setColour(muted);
+            g.drawText(juce::String(db),0,y-7,24,14,juce::Justification::centredRight);
+        }
+        // SVF bell magnitude with the same bilinear frequency mapping as the audio path.
+        const double rate=owner.tools->spectrumRate;
+        auto warp=[&](double f){ return std::tan(juce::MathConstants<double>::pi*std::min(.47,f/rate)); };
+        double centre[8],q[8],gain2[8];
+        for(int i=0;i<8;++i) {
+            centre[i]=warp(units(8*i)); q[i]=units(8*i+2);
+            gain2[i]=std::pow(10.,(units(8*i+1)-state().sculptCut[i].load())/10.);
+        }
+        const double hp=warp(units(64)),lp=warp(units(65));
+        juce::Path curve;
+        for(int i=0;i<=512;++i) {
+            double w=warp(40*std::pow(500.,i/512.));
+            double magnitudeSquared=1;
+            if(read(64)>0) magnitudeSquared/=1+std::pow(hp/w,4);
+            if(read(65)<1) magnitudeSquared/=1+std::pow(w/lp,4);
+            for(int j=0;j<8;++j) {
+                double d=q[j]*(w/centre[j]-centre[j]/w);
+                magnitudeSquared*=(d*d+gain2[j])/(d*d+1);
+            }
+            float x=plot.getX()+plot.getWidth()*i/512.f;
+            float y=plot.getCentreY()-plot.getHeight()*float(std::clamp(std::log10(magnitudeSquared)/3.,-.5,.5));
+            if(i==0) curve.startNewSubPath(x,y); else curve.lineTo(x,y);
+        }
+        g.setColour(mint); g.strokePath(curve,juce::PathStrokeType(2));
+        for(int j=1;j<=8;++j) {
+            int i=(band+j)%8;
+            auto p=node(i);
+            auto circle=juce::Rectangle<float>(20,20).withCentre(p);
+            g.setColour(i==band?gold:read(8*i+3)>.5f?mint:text);
+            g.fillEllipse(circle);
+            g.setColour(base);
+            g.drawText(juce::String(i+1),circle.toNearestInt(),juce::Justification::centred);
+        }
+    }
     juce::Rectangle<int> plate, plaque;
     void moved() override
     {
@@ -661,6 +830,7 @@ struct BlockFaceplateView::Strip final : juce::Component
     void paint(juce::Graphics& g) override
     {
         if (owner.controls.empty()) return;
+        if(sculpt()) { paintSculpt(g); return; }
         const auto p = plate.toFloat();
         const auto enamel = owner.swatch;
         const auto ink = enamel.interpolatedWith(text, 0.65f);
@@ -689,7 +859,10 @@ struct BlockFaceplateView::Strip final : juce::Component
             int h=juce::jlimit(116,juce::jmax(116,plaque.getHeight()),owner.viewport.getHeight()-28);
             auto visible=plaque.withHeight(h).withY(juce::jlimit(plaque.getY(),std::max(plaque.getY(),plaque.getBottom()-h),
                                                               owner.viewport.getViewPositionY()+13));
-            instrument=ui::nameplate(g,*style,visible,meter?68:0);
+            auto face=*style;
+            if(owner.panelType==T::silence)
+                face.function=owner.graph.effects[owner.index].spatial.hush?"HUSH Live":"Spectral denoise";
+            instrument=ui::nameplate(g,face,visible,meter?68:0);
         }
         if(!plaque.isEmpty() && selected && selected->type==rigx::BuiltInType::bigSqueeze)
         {
@@ -857,6 +1030,7 @@ struct BlockFaceplateView::Strip final : juce::Component
         g.setFont(font);
         for (const auto& group : owner.groups)
         {
+            if(group.area.isEmpty()) continue;
             const auto row = group.area.withHeight(captionHeight).reduced(groupPad, 0);
             const auto name = group.name.toUpperCase();
             const int width = name.isEmpty() ? 0 : ui::width(font, name) + 12;
@@ -940,6 +1114,7 @@ void BlockFaceplateView::closeNative()
 void BlockFaceplateView::detach()
 {
     closeNative();
+    strip->finishNode();
     tools->finishDrag();
     tools->setVisible(false);
     viewport.setViewedComponent(nullptr, false);
@@ -959,6 +1134,7 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
     const auto* slot = graph.getSlot(i);
     const auto type = slot ? slot->type : i % 2 == 0 ? T::splitter : T::mixer;
     panelType=type;
+    strip->band=0;
     const bool pedal=type==T::namPedal || type==T::irReverb;
     for (auto* b:{&previous,&next,&browse}) b->setVisible(pedal);
     captures.setVisible(pedal);
@@ -1015,13 +1191,14 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
     const auto defaults=rigx::RigSerializer::defaults(graph,i,type,bound);
     for (auto& binding : rigx::RigSerializer::bindings(graph, i, type, bound))
     {
-        const auto spot = place(type, binding.label);
+        const bool duck=!bound && binding.id.startsWith("duck_");
+        const auto spot = duck ? Place{"UNDERTOW",binding.label} : place(type, binding.label);
         // Routing controls are per path, so they take that path's colour.
         const int path = ! slot && binding.label.substring(1, 2) == " " ? int(binding.label[0]) - 'A' : -1;
         auto colour = juce::isPositiveAndBelow(path, int(rigx::RoutingPlan::maxPaths))
                                 ? ui::tint(rigx::SignalPath(path < 2 ? path + 1 : path + 2))
                                 : swatch.interpolatedWith(text, 0.42f);
-        if(type==rigx::BuiltInType::bigSqueeze) {
+        if(type==T::bigSqueeze || type==T::ember) {
             if(spot.section=="Low") colour=gold;
             if(spot.section=="Mid") colour=mint;
             if(spot.section=="High") colour=juce::Colour(0xff96bcff);
@@ -1035,6 +1212,7 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
             if(spot.section=="Space") colour=juce::Colour(0xff75c4ff);
             if(spot.section=="Texture") colour=juce::Colour(0xffd89bf7);
         }
+        if(duck) colour=mint;
         auto group = std::find_if(groups.begin(), groups.end(), [&](const Group& g) { return g.name == spot.section; });
         if (group == groups.end())
             group = groups.insert(group, { spot.section, {}, {} });
@@ -1044,6 +1222,8 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
         strip->addAndMakeVisible(*controls.back());
     }
     if(loaded && !slot->unavailable.isObject()) tools->attach();
+    if(type==T::silence && !groups.empty() && groups.back().name=="Engine")
+        std::rotate(groups.begin(),groups.end()-1,groups.end());
     if(type==T::bigSqueeze && groups.size()==5) {
         // Keep both crossover knobs, Mix, Output and Delta together above the bands.
         std::rotate(groups.begin()+1,groups.end()-1,groups.end());
@@ -1084,6 +1264,7 @@ void BlockFaceplateView::sync()
         loopPanel->sync();
     }
     if(tools->isVisible()) tools->update();
+    if(strip->sculpt()) strip->repaint();
     calibration->sync();
     if (graph.hostedEffect(index) == bound && viewport.getViewedComponent() == strip.get())
         for (auto& c : controls)
@@ -1126,6 +1307,14 @@ void BlockFaceplateView::resized()
         return;
     }
 
+    if(strip->sculpt()) {
+        strip->setSize(std::max(996,room-12),std::max(270,available-12));
+        strip->layoutSculpt();
+        return;
+    }
+    if(panelType==rigx::BuiltInType::silence)
+        for(auto& group:groups) if(group.name=="HUSH Live")
+            for(auto* d:group.dials) d->setVisible(graph.effects[index].spatial.hush);
     // Hosted parameters wrap independently. Keep native circuit sections together.
     const int count = int(controls.size());
     int cell = 108;
@@ -1137,6 +1326,11 @@ void BlockFaceplateView::resized()
     const int columns = std::max(1, usable / cell);
     // At compact widths keep adjacent circuit groups together where possible.
     const auto cellWidth=[&](const Dial& dial) {
+        if(!bound && dial.param.id.startsWith("duck_")) return juce::jlimit(76,104,(usable-16)/6);
+        if(panelType==rigx::BuiltInType::timber)
+            return dial.param.type=="selector"?166:juce::jlimit(78,106,(usable-214)/8);
+        if(panelType==rigx::BuiltInType::ember)
+            return dial.param.type=="toggle"?60:dial.param.type=="selector"?132:juce::jlimit(74,104,(usable-268)/5);
         if(panelType==rigx::BuiltInType::bigSqueeze)
             return dial.param.type=="toggle"?62:juce::jlimit(72,100,(usable-202)/6);
         return rail && room<910 && dial.cell==104 && dial.slider.isVisible() ? 84 : dial.cell;
@@ -1152,6 +1346,7 @@ void BlockFaceplateView::resized()
         int x = 0;
         for (auto& group : groups)
         {
+            if(!group.dials.empty() && !group.dials.front()->isVisible()) { group.area={}; continue; }
             int w = 2 * groupPad;
             for (auto* dial : group.dials) w += cellWidth(*dial);
             if (x && x + w > usable) { x = 0; ++rows; }
@@ -1187,9 +1382,10 @@ void BlockFaceplateView::resized()
     else
     {
         std::vector<int> widths(size_t(rows), 0);
-        for (auto& group : groups) widths[size_t(group.area.getY())] = group.area.getRight();
+        for (auto& group : groups) if(group.area.getWidth()>0) widths[size_t(group.area.getY())] = group.area.getRight();
         for (auto& group : groups)
         {
+            if(group.area.getWidth()==0) continue;
             const int row = group.area.getY();
             group.area.setPosition(origin + (widest - widths[size_t(row)]) / 2 + group.area.getX(),
                                    top + 10 + row * pitch);
@@ -1259,6 +1455,10 @@ void BlockFaceplateView::paint(juce::Graphics& g)
     if(const auto* slot=graph.getSlot(index);slot && slot->type==rigx::BuiltInType::silence && !slot->bypassed)
     {
         auto& s=graph.effects[index].spatial;
+        if(s.hush) {
+            chip("HUSH LIVE",mint);
+            if(s.params[rigx::hushStart+3]>=.5f) chip("DELTA",gold);
+        }
         int mode=s.noiseStatus.load();
         chip(mode==1?"LEARNING":mode==2?"PROFILED":"ADAPTIVE",mode==1?gold:mint);
         if(strip->plaque.isEmpty()) {

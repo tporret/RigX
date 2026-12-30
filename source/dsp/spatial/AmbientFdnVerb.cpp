@@ -62,8 +62,9 @@ void AmbientFdnVerb::process(std::span<float> l,std::span<float> r,Params p,bool
             float filtered=low[i].tick(y-bass[i].tick(y,hp),lp);
             line[i].push(hold?y:gain[i]*filtered+(i&4?-.42f:.42f)*x[i%2]);
         }
-        l[n]=std::lerp(l[n],std::tanh(wet[0]),mix);
-        r[n]=std::lerp(r[n],std::tanh(wet[1]),mix);
+        const float duckGain=duck.tick(l[n],r[n]);
+        l[n]=std::lerp(l[n],duckGain*std::tanh(wet[0]),mix);
+        r[n]=std::lerp(r[n],duckGain*std::tanh(wet[1]),mix);
         if(!hold) phase+=6.283185307*std::clamp(p.rate,.05f,5.f)/sr;
         if(phase>=6.283185307) phase-=6.283185307;
         fresh=false;

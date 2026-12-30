@@ -136,8 +136,9 @@ void Ethereal::process(std::span<float> l,std::span<float> r,Params p) noexcept 
             float g=float(gain.tick(level,fresh?1:slew));
             float m=float(mix.tick(blend,fresh?1:slew));
             fresh=false;
-            l[i]=g*std::lerp(dry[0][i],l[i],m);
-            r[i]=g*std::lerp(dry[1][i],r[i],m);
+            const float duckGain=duck.tick(dry[0][i],dry[1][i]);
+            l[i]=g*std::lerp(dry[0][i],duckGain*l[i],m);
+            r[i]=g*std::lerp(dry[1][i],duckGain*r[i],m);
         }
         l=l.subspan(count); r=r.subspan(count);
     }

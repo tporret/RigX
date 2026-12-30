@@ -1,10 +1,12 @@
 #pragma once
+#include "../Undertow.h"
 #include "StereoSTFT.h"
 #include <vector>
 
 namespace rigx::spectral {
 class Ethereal {
 public:
+    Undertow duck;
     struct Params {
         float freeze=0, smear=55, shift=0, lowCut=90, highCut=11000, mix=50, output=0;
     };

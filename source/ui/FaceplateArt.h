@@ -17,6 +17,10 @@ struct Finish
 };
 
 inline constexpr Finish finishes[] {
+    {rigx::BuiltInType::timber, "TIMBER", "Acoustic guitar", 0xffbc7838,0xff40241c, Print::wave},
+    {rigx::BuiltInType::ember, "EMBER", "Multiband saturation", 0xffcc5522,0xff46182a, Print::wave},
+    {rigx::BuiltInType::sculpt, "SCULPT", "Dynamic EQ", 0xff326c95,0xff11213c, Print::peaks},
+    {rigx::BuiltInType::twin, "TWIN", "Guitar doubler", 0xff137c72,0xff17263f, Print::orbit},
     {rigx::BuiltInType::bigSqueeze, "Big Squeeze", "3-band compressor", 0xff247886,0xff122139, Print::peaks},
     {rigx::BuiltInType::fracture, "FRACTURE", "Granular looper", 0xff216986,0xff21183e, Print::prism},
     {rigx::BuiltInType::patina, "PATINA", "Stereo tape & effects", 0xffd47739,0xff492636, Print::reels},
@@ -42,7 +46,7 @@ inline constexpr Finish finishes[] {
     {rigx::BuiltInType::nebula, "Nebula", "Granular delay", 0xff9a42cf,0xff22337c, Print::peaks},
     {rigx::BuiltInType::transpose, "Transpose", "Polyphonic pitch", 0xff137fbc,0xff203666, Print::steps},
     {rigx::BuiltInType::ethereal, "Ethereal", "Spectral freeze", 0xff9b5de5,0xff34225f, Print::wave},
-    {rigx::BuiltInType::silence, "Silence", "Spectral denoise", 0xff13868a,0xff183347, Print::peaks},
+    {rigx::BuiltInType::silence, "Silence", "Spectral / HUSH Live", 0xff13868a,0xff183347, Print::peaks},
     {rigx::BuiltInType::looper, "Relay", "Pre-amp looper", 0xff009f86,0xff16415c, Print::reels},
     {rigx::BuiltInType::nam, "Foundry", "NAM capture", 0xffc47b40,0xff572831, Print::valves},
     {rigx::BuiltInType::aidax, "Kiln", "AIDA-X capture", 0xffc64553,0xff4d2256, Print::valves},

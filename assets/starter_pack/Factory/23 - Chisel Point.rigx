@@ -1,0 +1,447 @@
+{
+  "schemaVersion": 3,
+  "template": 1,
+  "sections": [
+    12
+  ],
+  "routing": {},
+  "masterCeiling": true,
+  "midi": [],
+  "slots": [
+    {
+      "type": "nam",
+      "bypassed": false,
+      "plugin": "",
+      "a": "factory://MRSH SJUB LD Drive2 BAL CAB.nam",
+      "b": "",
+      "parameters": [
+        {
+          "id": "Input",
+          "value": 0.5208333
+        },
+        {
+          "id": "Output",
+          "value": 0.33333333
+        },
+        {
+          "id": "Interface",
+          "value": 0.6
+        },
+        {
+          "id": "Low",
+          "value": 0.4583333
+        },
+        {
+          "id": "High",
+          "value": 0.5416667
+        },
+        {
+          "id": "Gate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "sculpt",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "b1_freq",
+          "value": 0.15529232
+        },
+        {
+          "id": "b1_gain",
+          "value": 0.5
+        },
+        {
+          "id": "b1_q",
+          "value": 0.06369427
+        },
+        {
+          "id": "b1_dyn",
+          "value": 1
+        },
+        {
+          "id": "b1_threshold",
+          "value": 0.61111111
+        },
+        {
+          "id": "b1_range",
+          "value": 0.33333333
+        },
+        {
+          "id": "b1_attack",
+          "value": 0.03807615
+        },
+        {
+          "id": "b1_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "b2_freq",
+          "value": 0.30726676
+        },
+        {
+          "id": "b2_gain",
+          "value": 0.43333333
+        },
+        {
+          "id": "b2_q",
+          "value": 0.07643312
+        },
+        {
+          "id": "b2_dyn",
+          "value": 0
+        },
+        {
+          "id": "b2_threshold",
+          "value": 0.58333333
+        },
+        {
+          "id": "b2_range",
+          "value": 0.27777778
+        },
+        {
+          "id": "b2_attack",
+          "value": 0.07815631
+        },
+        {
+          "id": "b2_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "b3_freq",
+          "value": 0.45589574
+        },
+        {
+          "id": "b3_gain",
+          "value": 0.5
+        },
+        {
+          "id": "b3_q",
+          "value": 0.10828025
+        },
+        {
+          "id": "b3_dyn",
+          "value": 0
+        },
+        {
+          "id": "b3_threshold",
+          "value": 0.58333333
+        },
+        {
+          "id": "b3_range",
+          "value": 0.27777778
+        },
+        {
+          "id": "b3_attack",
+          "value": 0.07815631
+        },
+        {
+          "id": "b3_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "b4_freq",
+          "value": 0.57774188
+        },
+        {
+          "id": "b4_gain",
+          "value": 0.53333333
+        },
+        {
+          "id": "b4_q",
+          "value": 0.10828025
+        },
+        {
+          "id": "b4_dyn",
+          "value": 0
+        },
+        {
+          "id": "b4_threshold",
+          "value": 0.58333333
+        },
+        {
+          "id": "b4_range",
+          "value": 0.27777778
+        },
+        {
+          "id": "b4_attack",
+          "value": 0.07815631
+        },
+        {
+          "id": "b4_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "b5_freq",
+          "value": 0.70000841
+        },
+        {
+          "id": "b5_gain",
+          "value": 0.5
+        },
+        {
+          "id": "b5_q",
+          "value": 0.10828025
+        },
+        {
+          "id": "b5_dyn",
+          "value": 0
+        },
+        {
+          "id": "b5_threshold",
+          "value": 0.58333333
+        },
+        {
+          "id": "b5_range",
+          "value": 0.27777778
+        },
+        {
+          "id": "b5_attack",
+          "value": 0.07815631
+        },
+        {
+          "id": "b5_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "b6_freq",
+          "value": 0.77202849
+        },
+        {
+          "id": "b6_gain",
+          "value": 0.5
+        },
+        {
+          "id": "b6_q",
+          "value": 0.10828025
+        },
+        {
+          "id": "b6_dyn",
+          "value": 1
+        },
+        {
+          "id": "b6_threshold",
+          "value": 0.44444444
+        },
+        {
+          "id": "b6_range",
+          "value": 0.22222222
+        },
+        {
+          "id": "b6_attack",
+          "value": 0.00801603
+        },
+        {
+          "id": "b6_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "b7_freq",
+          "value": 0.85653188
+        },
+        {
+          "id": "b7_gain",
+          "value": 0.5
+        },
+        {
+          "id": "b7_q",
+          "value": 0.10828025
+        },
+        {
+          "id": "b7_dyn",
+          "value": 0
+        },
+        {
+          "id": "b7_threshold",
+          "value": 0.58333333
+        },
+        {
+          "id": "b7_range",
+          "value": 0.27777778
+        },
+        {
+          "id": "b7_attack",
+          "value": 0.07815631
+        },
+        {
+          "id": "b7_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "b8_freq",
+          "value": 0.94260701
+        },
+        {
+          "id": "b8_gain",
+          "value": 0.5
+        },
+        {
+          "id": "b8_q",
+          "value": 0.10828025
+        },
+        {
+          "id": "b8_dyn",
+          "value": 0
+        },
+        {
+          "id": "b8_threshold",
+          "value": 0.58333333
+        },
+        {
+          "id": "b8_range",
+          "value": 0.27777778
+        },
+        {
+          "id": "b8_attack",
+          "value": 0.07815631
+        },
+        {
+          "id": "b8_release",
+          "value": 0.15189873
+        },
+        {
+          "id": "hp",
+          "value": 0.25858767
+        },
+        {
+          "id": "lp",
+          "value": 0.76919871
+        },
+        {
+          "id": "auto",
+          "value": 1
+        },
+        {
+          "id": "solo",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "ambientFdnVerb",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": [
+        {
+          "id": "mix",
+          "value": 0.05
+        },
+        {
+          "id": "pre_delay",
+          "value": 0.036
+        },
+        {
+          "id": "decay",
+          "value": 0.0058824
+        },
+        {
+          "id": "freeze",
+          "value": 0
+        },
+        {
+          "id": "mod_rate",
+          "value": 0.05
+        },
+        {
+          "id": "mod_depth",
+          "value": 0.18
+        },
+        {
+          "id": "diffusion",
+          "value": 0.83
+        },
+        {
+          "id": "damping",
+          "value": 0.2294118
+        },
+        {
+          "id": "hpf",
+          "value": 0.16
+        },
+        {
+          "id": "gravity",
+          "value": 0.1111111
+        }
+      ]
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    },
+    {
+      "type": "empty",
+      "bypassed": false,
+      "plugin": "",
+      "a": "",
+      "b": "",
+      "parameters": []
+    }
+  ]
+}

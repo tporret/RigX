@@ -1,6 +1,6 @@
 # RigX Factory · Guitar anthems
 
-Open the preset selector in RigX or search for a title under **Library → Rigs**. These are original tone interpretations for playing guitar. No recordings, backing tracks or external effects are required. Each rig has one built-in NAM Capture Loader with a speaker cabinet already in the capture. Master Limit is on. The interface setting starts at +12 dBu. Set it for your interface before comparing tones.
+Open the preset selector in RigX or search for a title under **Library → Rigs**. These are original tone interpretations for playing guitar. No recordings, backing tracks or external effects are required. Rigs 01 through 20 and 23 through 25 use one NAM capture each. The two TWIN rigs use two each. All captures include a speaker cabinet. Master Limit is on. The interface setting starts at +12 dBu. Set it for your interface before comparing tones.
 
 | Preset | Artist reference | Playing tip |
 |---|---|---|
@@ -28,7 +28,24 @@ Open the preset selector in RigX or search for a title under **Library → Rigs*
 | 17 - Backward Sparks | PATINA reverse delay into fuzz and stereo tremolo | Play short stabs at 108 BPM. Leave a beat of space for the reversed attack. |
 | 18 - Clockwork Glass | FRACTURE Arp at 112 BPM | Pick one note at a time. The grains outline a major chord in eighth-note triplets. |
 | 19 - Satellite Drift | FRACTURE Orbit one octave down | Try high harmonics through headphones. Let the lower voice circle beneath them. |
-| 20 - Cathedral of Dust | PATINA Swell, Chorus and Cassette into FRACTURE Bloom | Let a chord fade in, then engage Hold in FRACTURE and play a melody over it. |
+| 20 - Cathedral of Dust | PATINA Swell, Chorus and Cassette into FRACTURE Bloom with UNDERTOW | Engage Hold on a ringing chord, then play short lines. Leave a gap for the cloud to return. Set Duck to 0 dB for the original sound. |
+
+## TWIN dual-amp rigs
+
+Use a mono guitar input and listen in stereo. Bypass TWIN to compare both amps playing the same take.
+
+| Preset | Left / right | Playing tip |
+|---|---|---|
+| 21 - Rivet Line | Mesa Dual Rectifier / Marshall Silver Jubilee | Metal mode. Alternate tight palm mutes with ringing power chords to hear the second pick attack. |
+| 22 - Glass Horizon | Fender Twin Reverb / Matchless HC-30 | Quad mode. Pick open strings over moving chord shapes and let the four layers ring into the reverb. |
+
+## SCULPT, EMBER and HUSH Live
+
+| Preset | Featured sound | Playing tip |
+|---|---|---|
+| 23 - Chisel Point | SCULPT after a Silver Jubilee | Alternate palm mutes and open chords. Watch bands 1 and 6 tame low thumps and sharp highs. |
+| 24 - Copper Bloom | EMBER into a Matchless HC-30 | Roll up the guitar volume on double stops. Solo the mids to hear the Germanium circuit, then bring back the transformer lows and tape highs. |
+| 25 - Dead Air | Silence with HUSH Live before a Dual Rectifier | Mute the strings briefly, then play stop-start riffs. Use Delta to check what is being removed and turn it off to return to the full signal. Adjust Gate to suit your pickups. |
 
 ## Capture credits and setup
 
@@ -37,10 +54,10 @@ The local NAM folder holds six unmodified 48 kHz amp-and-cab captures. The T3K l
 | Presets | Creator and source | Filename |
 |---|---|---|
 | 01, 05, 19 | AmalgamAudio · [Fender Super Reverb](https://www.tone3000.com/tones/fender-super-reverb-1965-edge-of-breakup-a2-88775) | FNDR BFSR VB Edge WRM2 CAB FREE.nam |
-| 02, 03, 10, 11, 16, 18, 20 | kogew666 · [Fender Twin Reverb](https://www.tone3000.com/tones/fender-twin-reverb-129116) | Fender Twin Reverb Clean - SM57 KSM137.nam |
-| 04, 12, 17 | AmalgamAudio · [Matchless HC-30](https://www.tone3000.com/tones/matchless-hc-30-ef86-edge-of-breakup-110434) | MTCH HD30 II Edge FAT CAB.nam |
+| 02, 03, 10, 11, 16, 18, 20, 22 | kogew666 · [Fender Twin Reverb](https://www.tone3000.com/tones/fender-twin-reverb-129116) | Fender Twin Reverb Clean - SM57 KSM137.nam |
+| 04, 12, 17, 22, 24 | AmalgamAudio · [Matchless HC-30](https://www.tone3000.com/tones/matchless-hc-30-ef86-edge-of-breakup-110434) | MTCH HD30 II Edge FAT CAB.nam |
 | 06, 07, 15 | AmalgamAudio · [Marshall JTM-100](https://www.tone3000.com/tones/marshall-jtm-100-black-flag-1967-crunch-124373) | MRSH JT100 I Crunch BAL3 CAB2.nam |
-| 08, 09 | AmalgamAudio · [Marshall Silver Jubilee](https://www.tone3000.com/tones/marshall-silver-jubilee-2555-1987-drive-121614) | MRSH SJUB LD Drive2 BAL CAB.nam |
-| 13, 14 | AmalgamAudio · [Mesa Dual Rectifier](https://www.tone3000.com/tones/mesa-boogie-dual-rectifier-rev-f-red-channel-od808-high-gain-106343) | MES DRECF RD Gain2 BAL O808 CAB.nam |
+| 08, 09, 21, 23 | AmalgamAudio · [Marshall Silver Jubilee](https://www.tone3000.com/tones/marshall-silver-jubilee-2555-1987-drive-121614) | MRSH SJUB LD Drive2 BAL CAB.nam |
+| 13, 14, 21, 25 | AmalgamAudio · [Mesa Dual Rectifier](https://www.tone3000.com/tones/mesa-boogie-dual-rectifier-rev-f-red-channel-od808-high-gain-106343) | MES DRECF RD Gain2 BAL O808 CAB.nam |
 
 The updated RigX build resolves `factory://` capture references against its configured assets directory. Keep the assets in place. To customize a preset, use Save with a new name in your own rig folder. The level trims were matched with a synthetic test signal. Adjust NAM Output to suit your pickups and playing dynamics.

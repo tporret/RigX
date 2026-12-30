@@ -8,7 +8,7 @@ int factoryTest()
     auto dir=juce::File(RIGX_ASSETS).getChildFile("starter_pack/Factory");
     auto files=dir.findChildFiles(juce::File::findFiles,false,"*.rigx");
     files.sort();
-    if(files.size()!=20) return 1;
+    if(files.size()!=25) return 1;
     {
         GraphEngine graph;
         PresetBrowser browser(graph);
@@ -24,6 +24,7 @@ int factoryTest()
         int amps=0;
         const int number=f.getFileName().getIntValue();
         const bool showcase=number>=16;
+        const bool twin=number==21 || number==22;
         int featured=0;
         if(!data["slots"].isArray()) return 2;
         for(auto& slot:*data["slots"].getArray())
@@ -39,12 +40,23 @@ int factoryTest()
                 if(!path.startsWith("factory://")) return 4;
             }
         }
-        if(amps!=1) return 5;
-        if(showcase && featured!=(number==20?3:number<18?1:2)) return 15;
+        if(amps!=(twin?2:1)) return 5;
+        if(showcase && number<21 && featured!=(number==20?3:number<18?1:2)) return 15;
         GraphEngine graph;
         graph.prepareToPlay(48000,256);
         auto result=RigSerializer::restore(data,graph,true);
         if(result.failed()) { std::cerr<<f.getFileName()<<" "<<result.getErrorMessage()<<std::endl; return 6; }
+        if(twin && (graph.getSlot(2)->type!=BuiltInType::twin || graph.getSlot(2)->bypassed ||
+           graph.split.mode!=SplitMode::leftRight || graph.paths[0].pan!=-1 || graph.paths[1].pan!=1)) return 17;
+        if(number>=23) {
+            const int index=number==23?1:0;
+            auto expected=number==23?BuiltInType::sculpt:number==24?BuiltInType::ember:BuiltInType::silence;
+            if(graph.getSlot(index)->type!=expected || graph.getSlot(index)->bypassed) return 19;
+            auto& state=graph.effects[index].spatial;
+            if(number==23 && state.params[sculptStart+3]<.5f) return 20;
+            if(number==24 && state.params[emberStart+4]<.5f) return 21;
+            if(number==25 && (!state.hush || state.params[hushStart+3]>.5f)) return 22;
+        }
         bool missing=false;
         for(auto& slot:graph.getSlots()) {
             if(slot.unavailable.isObject()) missing=true;
@@ -53,9 +65,16 @@ int factoryTest()
         if(missing) { std::cerr<<"Missing capture for "<<f.getFileName()<<std::endl; continue; }
         juce::AudioBuffer<float> buf(2,256);
         juce::MidiBuffer midi;
-        double energy=0,peak=0;
+        double energy=0,peak=0,channels[2]{},difference=0;
         // Cathedral of Dust should leave a smooth Bloom tail after a chord.
         const bool checkTail=number==20;
+        if(checkTail) {
+            bool ducked=false;
+            for(size_t i=0;i<graph.getSlots().size();++i)
+                if(graph.getSlot(i)->type==BuiltInType::fracture)
+                    ducked=graph.effects[i].spatial.params[duckIndex(BuiltInType::fracture)]>0;
+            if(!ducked) return 23;
+        }
         const int blocks=checkTail?2250:showcase?480:96;
         double previous[2]{}, maxStep=0, tailPeak=0;
         for(int block=0;block<blocks;++block)
@@ -76,6 +95,8 @@ int factoryTest()
                 if(!std::isfinite(x)) return 8;
                 peak=std::max(peak,std::abs(x));
                 energy+=x*x;
+                channels[c]+=x*x;
+                if(!c) difference+=std::abs(x-buf.getSample(1,i));
                 if(checkTail && block*256+i>=7*48000) {
                     maxStep=std::max(maxStep,std::abs(x-previous[c]));
                     tailPeak=std::max(tailPeak,std::abs(x));
@@ -84,6 +105,10 @@ int factoryTest()
             }
         }
         std::cout<<f.getFileName()<<" peak "<<peak<<" rms "<<std::sqrt(energy/((blocks-6)*512.))<<std::endl;
+        if(twin) {
+            std::cout<<"L/R energy "<<channels[0]<<" "<<channels[1]<<std::endl;
+            if(std::min(channels[0],channels[1])<.001 || difference<.01) return 18;
+        }
         if(peak<.0001 || peak>1.0) return 9;
         if(checkTail) {
             std::cout<<"7-12 s tail peak "<<tailPeak<<" max step "<<maxStep<<std::endl;
@@ -106,9 +131,9 @@ int factoryTest()
                     juce::Thread::sleep(1);
                 }
             }
-        if(ready!=1) return 14;
+        if(ready!=amps) return 14;
     }
     if(!rendered && !dir.getChildFile("NAM").findChildFiles(juce::File::findFiles,false,"*.nam").size())
         return 77;
-    return rendered==20?0:10;
+    return rendered==25?0:10;
 }

@@ -269,6 +269,30 @@
         {
           "id": "level",
           "value": 0.85
+        },
+        {
+          "id": "duck_amount",
+          "value": 0.27777778
+        },
+        {
+          "id": "duck_threshold",
+          "value": 0.41666667
+        },
+        {
+          "id": "duck_attack",
+          "value": 0.07692308
+        },
+        {
+          "id": "duck_recovery",
+          "value": 0.2388664
+        },
+        {
+          "id": "duck_sensitivity",
+          "value": 0.5
+        },
+        {
+          "id": "duck_filter",
+          "value": 0.06666667
         }
       ]
     },

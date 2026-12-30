@@ -12,6 +12,33 @@ namespace
 constexpr int statusHeight = 24, libraryWidth = 256;
 }
 
+void RigXAudioProcessorEditor::PanelDivider::mouseDown(const juce::MouseEvent& e)
+{
+    startY = e.getScreenY();
+    startHeight = getParentComponent()->getHeight() - statusHeight - getBottom();
+}
+
+void RigXAudioProcessorEditor::PanelDivider::mouseDrag(const juce::MouseEvent& e)
+{
+    if (e.getNumberOfClicks() == 1)
+        adjust(std::max(0, startHeight + startY - e.getScreenY()));
+}
+
+void RigXAudioProcessorEditor::PanelDivider::mouseDoubleClick(const juce::MouseEvent&)
+{
+    adjust(-1);
+}
+
+void RigXAudioProcessorEditor::PanelDivider::paint(juce::Graphics& g)
+{
+    const bool hot = isMouseOverOrDragging();
+    g.fillAll(base);
+    g.setColour(hot ? gold.withAlpha(.55f) : rule);
+    g.drawHorizontalLine(getHeight()/2, 0.f, float(getWidth()));
+    g.setColour(hot ? gold : muted);
+    g.fillRoundedRectangle(getLocalBounds().withSizeKeepingCentre(46, 3).toFloat(), 1.5f);
+}
+
 RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
     : AudioProcessorEditor(p), engine(p), graph(p.getGraphEngine()),
       chainView(graph), drawer(graph), library(graph), jam(graph), tuner(p.tuner)
@@ -23,6 +50,15 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
              &chainScroll, &layoutMenu, &sectionMenu, &addSlot, &removeSlot, &capacity,
              &drawer, &library, &presets, &newRig, &load, &save, &undo, &redo, &ab, &browse, &status })
         addAndMakeVisible(c);
+    addAndMakeVisible(divider);
+    divider.setName("Resize slot editor");
+    divider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
+    divider.setTooltip("Drag to resize the signal chain and slot editor. Double-click to reset.");
+    divider.adjust = [this](int height)
+    {
+        divider.preferred = height == -1 ? -1 : std::max(0, height);
+        resized();
+    };
     chainScroll.setViewedComponent(&chainView, false);
     addChildComponent(jam);
     addChildComponent(tuner);
@@ -283,7 +319,7 @@ void RigXAudioProcessorEditor::showJam(bool show,bool tune)
     tuner.setVisible(tune);
     rigTab.setToggleState(!show && !tune,juce::dontSendNotification);
     jamTab.setToggleState(show,juce::dontSendNotification);
-    for (auto* c:std::initializer_list<juce::Component*>{&chainScroll,&drawer,&layoutMenu,&sectionMenu,
+    for (auto* c:std::initializer_list<juce::Component*>{&chainScroll,&drawer,&divider,&layoutMenu,&sectionMenu,
              &addSlot,&removeSlot,&capacity,&browse})
         c->setVisible(!show && !tune);
     library.setVisible(!show && !tune && browse.getToggleState());
@@ -484,9 +520,9 @@ void RigXAudioProcessorEditor::newRigMenu()
         inputs.addItem(i+101,t::names[i],true,graph.inputMode.load()==i);
     }
     menu.addSectionHeader("Routing templates");
-    for (int i=t::wide; i<=t::acoustic; ++i)
+    for (int i=t::wide; i<=t::timber; ++i)
     {
-        if (i==t::wide || i==t::centre)
+        if (i==t::wide || i==t::centre || i==t::twin)
         {
             juce::PopupMenu amps;
             amps.addItem(i+1,"Empty amp paths");
@@ -510,14 +546,14 @@ void RigXAudioProcessorEditor::newRigMenu()
                 safe->message(t::names[id-101]);
                 return;
             }
-            if (id>50 || id==1+t::acoustic) safe->pickPair(id>50 ? id-51 : id-1);
+            if (id>50 || id==1+t::acoustic || id==1+t::timber) safe->pickPair(id>50 ? id-51 : id-1);
             else safe->confirmReplace([safe,id] { if (safe) safe->createRig(id-1); });
         });
 }
 
 void RigXAudioProcessorEditor::pickPair(int kind, juce::File first)
 {
-    const bool ir = kind==rigx::templates::acoustic;
+    const bool ir = kind==rigx::templates::acoustic || kind==rigx::templates::timber;
     const bool second = first!=juce::File();
     picker=std::make_unique<juce::FileChooser>(juce::String(ir?"Choose WAV impulse ":"Choose NAM amp ")+(second?"B":"A"),
         second?first.getParentDirectory():library.folder,ir?"*.wav":"*.nam");
@@ -862,7 +898,14 @@ void RigXAudioProcessorEditor::resized()
     const auto* selected = graph.getSlot(chainView.selected);
     const int minimum = selected && selected->type == BuiltInType::looper ? 282 :
                         selected && selected->type == BuiltInType::nam ? 266 : 200;
-    drawer.setBounds(r.removeFromBottom(juce::jlimit(minimum, 320, r.getHeight() - chain)));
+    constexpr int grip = 9;
+    const int available = r.getHeight() - grip;
+    const int maximum = std::max(minimum, available - 142 - chainScroll.getScrollBarThickness());
+    const int preferred = selected && selected->type == BuiltInType::ember ? 586 :
+                          selected && selected->type == BuiltInType::sculpt ? 398 : 320;
+    const int requested = divider.preferred < 0 ? std::min(preferred, available - chain) : divider.preferred;
+    drawer.setBounds(r.removeFromBottom(juce::jlimit(minimum, maximum, requested)));
+    divider.setBounds(r.removeFromBottom(grip));
     chainScroll.setBounds(r);
     chainView.fit(chainScroll);
 }

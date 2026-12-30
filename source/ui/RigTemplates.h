@@ -3,11 +3,11 @@
 
 namespace rigx::templates
 {
-enum Kind { stereo, monoLeft, monoRight, empty, wide, centre, wetDry, wetDryWet, parallel, bass, acoustic };
+enum Kind { stereo, monoLeft, monoRight, empty, wide, centre, wetDry, wetDryWet, parallel, bass, acoustic, twin, timber };
 inline constexpr const char* names[] {
     "Stereo to stereo", "Mono left (1) to stereo", "Mono right (2) to stereo",
     "Empty Serial", "Dual Amp - Hard Left / Right", "Dual Amp - Center Blend",
-    "Wet / Dry", "Wet / Dry / Wet", "Parallel Effects", "Bass - Crossover Split", "Acoustic - Dual IR"
+    "Wet / Dry", "Wet / Dry / Wet", "Parallel Effects", "Bass - Crossover Split", "Acoustic - Dual IR", "TWIN - Dual Amp L/R", "TIMBER - Dual IR"
 };
 
 // Prepare everything away from the live rig. Recall uses the regular preset loader.
@@ -15,10 +15,10 @@ inline juce::Result make(int kind, int currentInput, juce::var& data,
                          juce::File a = {}, juce::File b = {})
 {
     using T = BuiltInType;
-    if (kind < stereo || kind > acoustic) return juce::Result::fail("Unknown template");
-    const bool amps = kind == wide || kind == centre;
+    if (kind < stereo || kind > timber) return juce::Result::fail("Unknown template");
+    const bool amps = kind == wide || kind == centre || kind == twin;
     const bool triple = kind == wetDryWet || kind == parallel;
-    const int layout = triple ? 3 : kind >= wide && kind <= bass ? 2 : 1;
+    const int layout = triple ? 3 : (amps || (kind >= wide && kind <= bass)) ? 2 : 1;
     auto g = std::make_unique<GraphEngine>();
     if (auto r = g->setTemplate(layout); r.failed()) return r;
     g->inputMode = kind <= monoRight ? kind : currentInput;
@@ -27,7 +27,12 @@ inline juce::Result make(int kind, int currentInput, juce::var& data,
     if (amps)
     {
         paths[0].mono = paths[1].mono = true;
-        if (kind == wide)
+        if (kind == twin)
+        {
+            if (auto r = g->selectBuiltIn(0,T::twin); r.failed()) return r;
+            g->split.mode = SplitMode::leftRight;
+        }
+        if (kind == wide || kind == twin)
         {
             paths[0].pan = -1;
             paths[1].pan = 1;
@@ -59,14 +64,21 @@ inline juce::Result make(int kind, int currentInput, juce::var& data,
             if (kind == wetDryWet) { paths[0].pan = -1; paths[2].pan = 1; }
         }
     }
+    if (kind == timber)
+    {
+        if (auto r=g->selectBuiltIn(0,T::timber); r.failed()) return r;
+        // Let the user's impulses supply most of the body colour.
+        for (auto& c : RigSerializer::bindings(*g,0,T::timber,nullptr))
+            if (c.id=="body" || c.id=="distance") c.write(.15f);
+    }
     data = RigSerializer::snapshot(*g);
-    if (kind == acoustic || (amps && (a != juce::File() || b != juce::File())))
+    if (kind == acoustic || kind == timber || (amps && (a != juce::File() || b != juce::File())))
     {
         if (!a.existsAsFile() || !b.existsAsFile())
             return juce::Result::fail("Choose both files to build this rig.");
         for (int i=0; i<(amps ? 2 : 1); ++i)
         {
-            const auto index = amps ? slot(i) : size_t(0);
+            const auto index = amps ? slot(i) : size_t(kind==timber ? 1 : 0);
             auto& item = *data["slots"][int(index)].getDynamicObject();
             item.setProperty("type",amps ? "nam" : "dualIR");
             item.setProperty("a",(i ? b : a).getFullPathName());

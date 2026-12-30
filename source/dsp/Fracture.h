@@ -11,6 +11,7 @@
 namespace rigx {
 class Fracture {
 public:
+    Undertow duck;
     using Params=std::array<float,20>;
     FractureDisplay* display=nullptr;
     float hostBpm=0;
@@ -206,7 +207,8 @@ public:
             for(size_t i=0;i<n;++i) {
                 s.mix+=slew*(p[11]*.01f-s.mix);
                 s.level+=slew*(p[19]*.01f-s.level);
-                auto out=loop({std::lerp(l[start+i],a[i],s.mix),std::lerp(r[start+i],b[i],s.mix)});
+                const float gain=duck.tick(l[start+i],r[start+i]);
+                auto out=loop({std::lerp(l[start+i],gain*a[i],s.mix),std::lerp(r[start+i],gain*b[i],s.mix)});
                 l[start+i]=out[0]; r[start+i]=out[1];
             }
         }
