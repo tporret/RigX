@@ -244,7 +244,20 @@ bool MidiLearnEngine::beginBlock() noexcept
 void MidiLearnEngine::process(juce::MidiBufferIterator& it,juce::MidiBufferIterator end,
                               int start,juce::AudioBuffer<float>& audio) noexcept
 {
-    int n=audio.getNumSamples();
+    const int n=audio.getNumSamples();
+    // Apply the old mute envelope up to each edge without splitting the graph.
+    bool isMuted=muted.load();
+    int cursor=0;
+    auto applyUntil=[&](int stop) {
+        if(stop<=cursor) return;
+        gain.setTargetValue(isMuted?0.f:1.f);
+        if(gain.isSmoothing() || isMuted) {
+            juce::AudioBuffer<float> span(audio.getArrayOfWritePointers(),audio.getNumChannels(),
+                                          cursor,stop-cursor);
+            gain.applyGain(span,stop-cursor);
+        }
+        cursor=stop;
+    };
     while(it!=end && (*it).samplePosition<start+n)
     {
         auto m=*it;
@@ -255,6 +268,10 @@ void MidiLearnEngine::process(juce::MidiBufferIterator& it,juce::MidiBufferItera
         if(type==192) event(type,ch,m.data[1],127,offset);
         else if(m.numBytes>=3 && (type==176 || type==144 || type==128))
             event(type==128?144:type,ch,m.data[1],type==128?0:m.data[2],offset);
+        if(const bool next=muted.load(); next!=isMuted) {
+            applyUntil(offset);
+            isMuted=next;
+        }
     }
     ramping=false;
     clock+=n;
@@ -267,8 +284,7 @@ void MidiLearnEngine::process(juce::MidiBufferIterator& it,juce::MidiBufferItera
         r.moving=r.smooth.isSmoothing();
         ramping|=r.moving;
     }
-    gain.setTargetValue(muted?0.f:1.f);
-    if(gain.isSmoothing() || muted) gain.applyGain(audio,n);
+    applyUntil(n);
 }
 
 juce::Result MidiLearnEngine::swapSnapshot()

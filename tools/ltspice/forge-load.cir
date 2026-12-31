@@ -1,0 +1,16 @@
+FORGE reduced speaker load | normalized engineering reference, not a measured cabinet
+* 1 A AC source. Series 8 ohm base, parallel motional RLC and shunted voice-coil L.
+* Motional Q=1/0.6, parallel R=8*0.25/0.6. Shelf R=8*0.22.
+Itest 0 port AC 1
+Rbase port mot 8
+Rmot mot coil {8*0.25/0.6}
+Lmot mot coil {8*0.25/(2*pi*92)}
+Cmot mot coil {1/(8*0.25*2*pi*92)}
+Rcoil coil 0 {8*0.22}
+Lcoil coil 0 {8*0.22/(2*pi*4200)}
+.ac lin 19961 40 20000
+.meas AC bass FIND mag(V(port)) AT=92
+.meas AC mid FIND mag(V(port)) AT=1000
+.meas AC high FIND mag(V(port)) AT=8000
+.save V(port)
+.end

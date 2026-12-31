@@ -1,4 +1,5 @@
 #include "ModelNode.h"
+#include "FiniteAudio.h"
 
 namespace rigx
 {
@@ -77,6 +78,7 @@ void ModelNode::render(Capture& capture, float* output, int count) noexcept
                                                   gain(12.0f - capture.inputLevelDbu), count);
     for (int start = 0; start < count; start += capture.blockSize)
         capture.render(input + start, output + start, std::min(count - start, capture.blockSize));
+    silenceNonFinite(output, count); // Before crossfade and the persistent tone filter.
 }
 
 void ModelNode::process(juce::AudioBuffer<float>& audio) noexcept

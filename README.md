@@ -2,13 +2,13 @@
 
 A free guitar workstation for Windows x64. Build custom signal chains, load your favorite plugins, explore amplifier captures, practice and record. Run RigX standalone or as a VST3 effect in your DAW. No subscriptions.
 
-**Development branch** — This source includes the v0.9.6 asset foundation and v0.9.7 workstation updates. Both are unreleased. The build still reports v0.9.5. The downloadable preview below predates these changes.
+**RigX v0.9.8** brings the studio workspace, asset catalog and DSP improvements together. Check **Settings → About** for the version and format.
 
 **Factory tones** — All 25 factory rigs use five Amalgam Audio amp-and-cab captures. Download them separately using the [capture setup guide](assets/starter_pack/Factory/README.md). The native effects work without these downloads.
 
-[Download the Amalgam capture preview for Windows x64](https://github.com/tporret/RigX/releases/download/v0.9.5-amalgam.1/RigX-v0.9.5-Amalgam-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.9.5-amalgam.1) · [Changelog](#changelog)
+[Download RigX v0.9.8 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.9.8/RigX-v0.9.8-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.9.8) · [DSP measurements](docs/DSP_ENGINEERING.md) · [Changelog](#changelog)
 
-## Quick start for the development build
+## Quick start
 
 1. Open **Settings → Audio & MIDI** in standalone and select your interface. Start with the output low. In a DAW, choose the interface in the host and monitor the guitar track.
 2. In **Guitar input**, play a few chords and choose the channel that responds. Lower interface gain if the meter approaches clipping.
@@ -18,7 +18,7 @@ A free guitar workstation for Windows x64. Build custom signal chains, load your
 
 For keyboard navigation, see **Settings → Keyboard**. On the signal chain, the arrow keys move between slots, **B** toggles bypass and **Enter** opens the Library for an empty slot. Click a parameter readout to type a value. **Shift-drag** makes fine adjustments and **Ctrl-click** restores the default.
 
-## Installation of the v0.9.5 preview
+## Installation on Windows
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
@@ -26,9 +26,9 @@ Follow the [five-capture setup guide](assets/starter_pack/Factory/README.md). Th
 
 Try **23 - Chisel Point** for SCULPT dynamic EQ, **24 - Copper Bloom** for EMBER multiband drive and **25 - Dead Air** for HUSH Live before a high-gain amp.
 
-## Start playing in the preview
+## Build a signal chain
 
-1. In the standalone app, open **Options** and select your audio device, guitar input and stereo outputs. The Windows build supports ASIO. In a DAW, use the host's audio settings.
+1. In the standalone app, open **Settings → Audio & MIDI** and select your audio device, guitar input and stereo outputs. The Windows build supports ASIO. In a DAW, use the host's audio settings.
 2. Open **Rig**, select an empty slot and choose a block from **Library**. Start with Serial for a single chain. Choose parallel paths, cascaded splits or Nested Dual to blend multiple tones. RigX compensates for reported processing latency across branches.
 3. Choose **NAM Capture Loader** to open a `.nam` file directly. No separate NAM plugin is required. **AIDA-X Loader** loads compatible models. Add **Dual-IR Cabinet** after an amp-only capture to blend two cabinet impulse responses.
 4. Select a block to edit its faceplate. Use **Open Native UI** for hosted effects that provide an editor. Use **Save** to store your rig as a `.rigx` preset.
@@ -77,7 +77,7 @@ The preset selector and Library include [15 song-inspired rigs and ten original 
 
 ## Live MIDI and MIDI Learn
 
-1. In standalone, open **Options → Audio/MIDI Settings** and enable your controller in the MIDI input list. In a DAW, route MIDI to the RigX VST3 effect. The light beside **MIDI Learn** flashes on CC, note and program messages.
+1. In standalone, open **Settings → Audio & MIDI** and enable your controller in the MIDI input list. In a DAW, route MIDI to the RigX VST3 effect. The light beside **MIDI Learn** flashes on CC, note and program messages.
 2. Click **MIDI Learn** in the footer, then click a knob, slider or supported button. The amber outline marks the waiting control. Move the pedal or press a switch. Learn closes automatically. To cancel, click **MIDI Learn** again. Enable **Omni** before learning to accept any channel.
 3. Right-click the control to check the assignment, relearn, clear, invert an expression pedal or choose **Toggle** or **Momentary** on switches. Toggle responds to a CC crossing 64 upwards. Momentary follows the switch and can be inverted. If the controller itself alternates 127 and 0 on each press, choose Momentary. A Note On triggers a switch and Note Off releases it.
 4. Save the rig. Each file and DAW session stores up to 256 assignments. Undo and Redo include mapping edits. **Global map** keeps the current assignments when opening another rig file in this editor. Slot assignments use physical positions. A parameter waits for the matching block or plugin in that position.
@@ -139,7 +139,7 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 | Delay | Patina (Bucket Delay), Parallax (MicroPitch Delay), Prism (Crystals Reverse Delay), Nebula, FRACTURE |
 | Reverb | Afterglow (Ambient FDN Verb), Ethereal, IR Reverb |
 | Utility | Transpose, Relay (Pre-Amp Looper) |
-| Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), Baffle (Dual-IR Cabinet) |
+| Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), [FORGE](docs/POWER_AMP_TSM.md) (Power Amp), Baffle (Dual-IR Cabinet) |
 | Routing | Fork (Splitter), Alloy (Mixer) |
 
 ### TWIN
@@ -263,7 +263,20 @@ The [portable C++20 spatial library](source/dsp/spatial/README.md) includes inde
 
 ## Changelog
 
-### v0.9.7 — Studio workspace and usability (unreleased)
+### v0.9.8 — DSP and real-time performance
+
+- **Measurement and performance** — Added reproducible signal tests and callback timing runs. Fully wet slots avoid unnecessary dry-path work while preserving delay history.
+- **Oversampling and timing** — Fixed the one-sample discrepancy in five pedals’ latency reports. All 400 tested routing cases landed on the predicted sample.
+- **Automation** — Bucket Delay changes and MIDI mute events now follow their intended timing across block sizes. All 190 comparisons matched the reference.
+- **Gain and recovery** — Added guards against invalid samples and measured factory levels. Fault injection went from 8,940 invalid samples per graph run to zero.
+- **FORGE power amp** — Refined the reactive load and stabilized triode feedback under overload. At 48 kHz the maximum sampled magnitude error against the design target fell from 0.101 to 0.004 dB. Hardware comparison remains open.
+- **Studio** — Added Settings → About in standalone and VST3. Includes the workspace and asset changes listed below.
+
+**Known limitation** — A NAM reload at 96 kHz with a 32-sample buffer took 452.5 µs against a 333.3 µs deadline in one stress run. Increase the buffer if switching captures causes a dropout.
+
+The [engineering log](docs/DSP_ENGINEERING.md) records references, hypotheses, methods, outcomes and links to the CSV files for phases A–G.
+
+### v0.9.7 — Studio workspace and usability (included in v0.9.8)
 
 - Reorganized Rig, Jam and Tuner navigation, preset controls, stereo meters and the Library. Added a standalone setup guide and centralized audio, MIDI and library settings.
 - Added source and folder filters, shared favorites, capture metadata, multi-file import and searchable preset annotations. Preview a rig before loading it.
@@ -271,7 +284,7 @@ The [portable C++20 spatial library](source/dsp/spatial/README.md) includes inde
 - Updated processor faceplates with clearer scales, factory-default markers and editable readouts. Added keyboard controls, focus indicators and adaptive sizing for Settings and the preset browser.
 - Reduced idle repainting and added scaling, keyboard, routing and offline performance checks.
 
-### v0.9.6 — Asset management foundation (unreleased, phase A)
+### v0.9.6 — Asset management foundation (phase A, included in v0.9.8)
 
 - Added a [shared asset catalog](docs/ASSET_CATALOG.md) for factory and personal rigs, NAM and AIDA-X captures, cabinet and reverb IRs, and hosted plugin dependencies.
 - Recorded creator, source, distribution status and SHA-256 fingerprints for 25 rigs and five separately downloaded captures in the [factory manifest](assets/starter_pack/Factory/Factory.rigassets). Added integrity, duplicate and release archive checks.

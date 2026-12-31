@@ -17,7 +17,9 @@ public:
         constexpr double pi=std::numbers::pi;
         auto pole=[&](double hz){return float(1-std::exp(-2*pi*hz/(4*rate)));};
         low=pole(135); high=pole(3200);
-        rise=pole(4200);
+        // Prewarp the shunted voice-coil corner at the internal sample rate.
+        const double coilG=std::tan(pi*4200/(4*rate));
+        rise=float(coilG/(1+coilG));
         dc=pole(12); magnetic=pole(52); attack=pole(16); release=pole(2);
         smooth=float(1-std::exp(-1/(rate*.004)));
         g=float(std::tan(pi*92/(4*rate)));
@@ -56,10 +58,11 @@ public:
         }
     }
 private:
+    friend struct PowerAmpProbe; // Offline access to isolated load and supply states.
     struct State {
         float input[32]{},out[128]{};
         int wr=0,pos=0;
-        float plate=0,screen=0,feedback=0,bass=0,treble=0,flux=0,remanence=0,
+        float plate=0,screen=0,feedback=0,previous=0,bass=0,treble=0,flux=0,remanence=0,
               offset=0,bp=0,lp=0,coil=0;
     };
     std::array<State,2> channels{};
@@ -72,7 +75,8 @@ private:
         // The triode screen/plate coupling can sustain a period-two limit cycle.
         // Average consecutive 4x returns in triode mode to reject that component.
         // Use the same voltage for both legs and the feedback shelves.
-        const float returned=s.feedback;
+        const float returned=s.feedback+.5f*a.wiring*(s.previous-s.feedback);
+        s.previous=s.feedback;
         s.bass+=low*(returned-s.bass);
         s.treble+=high*(returned-s.treble);
         float fb=returned-.8f*(a.depth*s.bass+a.presence*(returned-s.treble));
@@ -115,9 +119,9 @@ private:
         float lp=s.lp+g*band;
         s.bp=2*band-s.bp;
         s.lp=2*lp-s.lp;
-        s.coil+=rise*(core-s.coil);
-        const float coilLow=s.coil;
-
+        const float step=rise*(core-s.coil);
+        const float coilLow=s.coil+step;
+        s.coil=coilLow+step;
         s.feedback=core+(1-a.load)*(.25f*band+.22f*(core-coilLow));
         return s.feedback;
     }

@@ -308,13 +308,18 @@ struct Dirt final : SlotProcess
         }
     };
 
-    Dirt(BuiltInType kind, Settings& controls)
-        : type(kind), s(controls.dirt(kind)), metal(controls.chainsaw) {}
+    Dirt(BuiltInType kind, Settings& controls, int highStages = 2)
+        : type(kind), s(controls.dirt(kind)), metal(controls.chainsaw), four(highStages)
+    {
+        // SlotProcessor queries latency before prepare(). JUCE computes the
+        // fractional compensation during initProcessing, as in Ember.
+        four.os.initProcessing(1);
+    }
     BuiltInType type;
     const Settings::Dirt& s;
     const Settings::Metal& metal;
     Resonator bottom, bite;
-    Path twice { 1 }, four { 2 };
+    Path twice { 1 }, four;
     Audio padding;
     int cursor = 0, warmup = 0;
     bool high = false;
@@ -676,16 +681,17 @@ struct BucketDelay final : SlotProcess
         mix.setTargetValue(s.mix);
         feedback.setTargetValue(s.feedback);
         const float requested = s.milliseconds();
-        // Crossfade stationary taps instead of sweeping through the intervening audio.
-        if (! fade.isSmoothing() && requested != next)
-        {
-            current = next;
-            next = requested;
-            fade.setCurrentAndTargetValue(0);
-            fade.setTargetValue(1);
-        }
+        // Keep both taps stationary during a fade. Start the latest queued
+        // change on the first free sample, even in the middle of a host block.
         for (int i = 0; i < audio.getNumSamples(); ++i)
         {
+            if (requested != next && !fade.isSmoothing())
+            {
+                current = next;
+                next = requested;
+                fade.setCurrentAndTargetValue(0);
+                fade.setTargetValue(1);
+            }
             const float gainWet=duck.tick(audio.getSample(0,i),audio.getSample(1,i));
             const float wet = mix.getNextValue(), fb = feedback.getNextValue(), t = fade.getNextValue();
             for (int ch = 0; ch < 2; ++ch)
@@ -779,6 +785,14 @@ struct Contour final : SlotProcess
     }
 };
 }
+
+#if JUCE_UNIT_TESTS
+// A separate test instance keeps the 8x experiment out of presets and shipping paths.
+std::unique_ptr<SlotProcess> makeExperimentalDrive8x(BuiltInType type, NativeSettings& settings)
+{
+    return std::make_unique<Dirt>(type, settings, 3);
+}
+#endif
 
 std::unique_ptr<SlotProcess> makeNativeEffect(BuiltInType type, NativeSettings& s)
 {

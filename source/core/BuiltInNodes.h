@@ -80,6 +80,7 @@ class IRLoaderNode final : public SlotProcess
 {
 public:
     explicit IRLoaderNode(const CabinetSettings& settings) : controls(settings) {}
+    void resetTail() noexcept override;
     juce::Result load(const juce::File& a, const juce::File& b);
     void prepare(double, int) override;
     void process(juce::AudioBuffer<float>&) noexcept override;

@@ -354,10 +354,15 @@ int newRigTest()
     keyboard->onClick();
     if (!keyboard->getToggleState() || !studio->getTitle().contains("Keyboard")) return 72;
     if (!checkEditorImage(editor)) return 73;
+    auto* about=findWidget<juce::TextButton>(*studio,"About");
+    if (!about || !about->isVisible() || about->getBounds().intersects(keyboard->getBounds())) return 74;
+    about->onClick();
+    if (!about->getToggleState() || keyboard->getToggleState() || !studio->getTitle().contains("About")
+        || !about->getHelpText().contains(RIGX_VERSION_STRING) || !checkEditorImage(editor)) return 75;
     studio->standalone=true;
     studio->deviceName="No device selected";
     studio->open(true);
-    if (!studio->devices.isVisible() || keyboard->isVisible()) return 32;
+    if (!studio->devices.isVisible() || keyboard->isVisible() || about->isVisible()) return 32;
     auto* next=findWidget<juce::TextButton>(*studio,"Continue");
     if (!next) return 33;
     for (int i=0;i<3;++i)
@@ -3921,6 +3926,11 @@ int midiTest(std::string_view);
 int looperTest(std::string_view);
 int jamTest(std::string_view);
 int persistenceTest(std::string_view);
+int phaseTests(const char*);
+int gainTests(const char*);
+int automationTests(const char*);
+int aliasingTests(const char*);
+int realtimeTests();
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI initialise;
@@ -4001,6 +4011,12 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--editor")
         return editorTest();
     if (argc == 2 && std::string_view(argv[1]) == "--templates") return templatesTest();
+    if (argc == 3 && std::string_view(argv[1]) == "--phase") return phaseTests(argv[2]);
+    if (argc == 2 && std::string_view(argv[1]) == "--gain-integrity") return gainTests(nullptr);
+    if (argc == 3 && std::string_view(argv[1]) == "--gain-render") return gainTests(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--automation") return automationTests(argv[2]);
+    if (argc == 3 && std::string_view(argv[1]) == "--aliasing") return aliasingTests(argv[2]);
+    if (argc == 2 && std::string_view(argv[1]) == "--realtime") return realtimeTests();
     if (argc == 2 && std::string_view(argv[1]) == "--ui-profile") return profileEditor();
     if (argc == 2 && std::string_view(argv[1]) == "--meters") return meterTest();
     if (argc == 2 && std::string_view(argv[1]) == "--new-rig") return newRigTest();

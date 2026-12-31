@@ -1,4 +1,5 @@
 #include "GraphEngine.h"
+#include "FiniteAudio.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -53,7 +54,23 @@ public:
             return;
 
         // Advance the dry delay even when fully wet, so either transition has history.
-        if (latency > 0)
+        if (latency > 0 && currentWet == 1.0f && targetWet == 1.0f)
+        {
+            // Only the last latency frames can be read on a future bypass.
+            // Keep the cursor at the oldest frame without rendering unused dry audio.
+            const int keep = juce::jmin(samples, latency);
+            if (samples >= latency)
+                cursor = 0;
+            const int first = juce::jmin(keep, latency - cursor);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                history.copyFrom(ch, cursor, buffer, ch, samples - keep, first);
+                if (first < keep)
+                    history.copyFrom(ch, 0, buffer, ch, samples - keep + first, keep - first);
+            }
+            cursor = (cursor + keep) % latency;
+        }
+        else if (latency > 0)
         {
             for (int sample = 0; sample < samples; ++sample)
             {
@@ -78,6 +95,7 @@ public:
         }
 
         wetProcess->process(buffer);
+        silenceNonFinite(buffer);
         monitor.push(buffer,getSampleRate());
         if (currentWet == targetWet)
             return;
@@ -347,6 +365,7 @@ void GraphEngine::releaseResources()
 void GraphEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    silenceNonFinite(buffer); // Direct graph clients also bypass the processor input stage.
     auto it=midi.begin();
     const bool moving=midiLearn.beginBlock();
     // Bound controller timing and smoothing steps even with large DAW buffers.
@@ -363,6 +382,7 @@ void GraphEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffe
         jam.schedule(looper,count);
         audioGraph.processBlock(chunk, emptyMidi);
         jam.mixAfterGraph(chunk,looper);
+        silenceNonFinite(chunk); // Include routing sums and backing audio before limiting.
         if(masterEnabled())
         {
             if(!masterRunning) master.reset();
@@ -390,7 +410,7 @@ bool GraphEngine::setSlotBypassed(std::size_t index, bool bypassed) noexcept
     if (index >= plan.count)
         return false;
 
-    
+
     if (slots[index].type == BuiltInType::looper) looper.setActive(!bypassed);
     bypassFlags[index].store(bypassed, std::memory_order_relaxed);
     return true;

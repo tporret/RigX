@@ -4,6 +4,8 @@
 #include <iostream>
 #include <new>
 
+static thread_local int* freeCounter = nullptr;
+void trackRealtimeFrees(int* counter) { freeCounter=counter; }
 // The existing CRT allocation hook is Debug-only. Count C++ allocations on
 // the rendering thread in Release too, without counting JUCE worker threads.
 #if !defined(_MSC_VER) || !defined(_DEBUG)
@@ -14,13 +16,43 @@ void* operator new(std::size_t n)
     if (auto* p = std::malloc(n ? n : 1)) return p;
     throw std::bad_alloc();
 }
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p) noexcept {
+    if (freeCounter && p) ++*freeCounter;
+    std::free(p);
+}
+void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
+void* operator new[](std::size_t n) { return ::operator new(n); }
+void operator delete[](void* p) noexcept { ::operator delete(p); }
+void operator delete[](void* p,std::size_t) noexcept { ::operator delete(p); }
+void* operator new(std::size_t n,std::align_val_t alignment) {
+    if (allocationCounter) ++*allocationCounter;
+    auto a=static_cast<std::size_t>(alignment);
+#ifdef _MSC_VER
+    auto p=_aligned_malloc(n?n:1,a);
+#else
+    auto p=std::aligned_alloc(a,((n?n:1)+a-1)/a*a);
+#endif
+    if (p) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p,std::align_val_t) noexcept {
+    if (freeCounter && p) ++*freeCounter;
+#ifdef _MSC_VER
+    _aligned_free(p);
+#else
+    std::free(p);
+#endif
+}
+void* operator new[](std::size_t n,std::align_val_t a) { return ::operator new(n,a); }
+void operator delete[](void* p,std::align_val_t a) noexcept { ::operator delete(p,a); }
+void operator delete(void* p,std::size_t,std::align_val_t a) noexcept { ::operator delete(p,a); }
+void operator delete[](void* p,std::size_t,std::align_val_t a) noexcept { ::operator delete(p,a); }
 #else
 #include <crtdbg.h>
 static thread_local int* allocationCounter = nullptr;
 static int __cdecl countLoopAlloc(int op,void*,size_t,int,long,const unsigned char*,int)
 {
+    if (freeCounter && op==_HOOK_FREE) ++*freeCounter;
     if (allocationCounter && (op==_HOOK_ALLOC || op==_HOOK_REALLOC)) ++*allocationCounter;
     return 1;
 }

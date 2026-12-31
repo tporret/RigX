@@ -25,7 +25,7 @@ public:
         for (int i=0; i<tabCount; ++i)
         {
             auto& tab=tabs[i];
-            tab.setButtonText(juce::StringArray{"01   Audio & MIDI","02   Guitar input","03   Library","Keyboard"}[i]);
+            tab.setButtonText(juce::StringArray{"01   Audio & MIDI","02   Guitar input","03   Library","Keyboard","About"}[i]);
             tab.setName(tab.getButtonText());
             ui::setLook(tab,ui::Look::workspace);
             tab.setColour(juce::TextButton::buttonOnColourId,ui::studio::champagne);
@@ -33,6 +33,7 @@ public:
             addAndMakeVisible(tab);
             if (i<3) input.addItem(rigx::templates::names[i],i+1);
         }
+        tabs[4].setHelpText("RigX version " RIGX_VERSION_STRING);
         tabs[3].setHelpText("Signal chain arrows select slots, B bypasses, Enter opens Library on empty slots. "
             "On knobs use arrows, Enter to type and Control Home to reset. On the divider use Up, Down or Home.");
         input.setName("Rig input");
@@ -48,6 +49,7 @@ public:
     {
         guided=setup;
         tabs[3].setVisible(!guided);
+        tabs[4].setVisible(!guided);
         resized();
         setVisible(true);
         toFront(false);
@@ -64,7 +66,7 @@ public:
     {
         auto card=getLocalBounds().withSizeKeepingCentre(720,500);
         x=card.getX()+32; y=card.getY();
-        constexpr int widths[tabCount]={165,165,165,165};
+        constexpr int widths[tabCount]={164,164,120,112,100};
         int tabX=x;
         for (int i=0;i<(guided?3:tabCount);++i)
         {
@@ -138,6 +140,13 @@ public:
                 16,true,muted||peak>=-1?gold:peak<=-60?ui::studio::label:mint);
             line(378,"Input selection changes this rig immediately. Use Undo to restore the previous source.");
         }
+        if (page==4)
+        {
+            line(152,"RigX",26,true,text);
+            line(190,"Your tone. Your gear. Your rules.");
+            line(248,"Version " RIGX_VERSION_STRING,20,true,ui::studio::champagne);
+            line(282,standalone?"Standalone":"VST3");
+        }
         if (page==3)
         {
             line(138,"Keyboard controls",22,true,text);
@@ -176,7 +185,7 @@ private:
         close.setButtonText(guided?"Skip setup":"Close");
         repaint();
     }
-    static constexpr int tabCount=4;
+    static constexpr int tabCount=5;
     juce::TextButton tabs[tabCount], back{"Back"}, next{"Continue"}, close{"Close"}, guide{"Run setup"};
     int page=0,x=0,y=0;
     bool guided=false;
