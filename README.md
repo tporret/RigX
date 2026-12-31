@@ -6,7 +6,7 @@ A free guitar workstation for Windows x64. Build custom signal chains, load your
 
 **Factory tones** — All 25 factory rigs use five Amalgam Audio amp-and-cab captures. Download them separately using the [capture setup guide](assets/starter_pack/Factory/README.md). The native effects work without these downloads.
 
-[Windows x64 downloads and release notes](https://github.com/tporret/RigX/releases) · [DSP measurements](docs/DSP_ENGINEERING.md) · [Changelog](#changelog)
+[Download RigX v0.9.8 for Windows x64](https://github.com/tporret/RigX/releases/download/v0.9.8/RigX-v0.9.8-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.9.8) · [DSP measurements](docs/DSP_ENGINEERING.md) · [Changelog](#changelog)
 
 ## Quick start
 
@@ -77,7 +77,7 @@ The preset selector and Library include [15 song-inspired rigs and ten original 
 
 ## Live MIDI and MIDI Learn
 
-1. In standalone, open **Options → Audio/MIDI Settings** and enable your controller in the MIDI input list. In a DAW, route MIDI to the RigX VST3 effect. The light beside **MIDI Learn** flashes on CC, note and program messages.
+1. In standalone, open **Settings → Audio & MIDI** and enable your controller in the MIDI input list. In a DAW, route MIDI to the RigX VST3 effect. The light beside **MIDI Learn** flashes on CC, note and program messages.
 2. Click **MIDI Learn** in the footer, then click a knob, slider or supported button. The amber outline marks the waiting control. Move the pedal or press a switch. Learn closes automatically. To cancel, click **MIDI Learn** again. Enable **Omni** before learning to accept any channel.
 3. Right-click the control to check the assignment, relearn, clear, invert an expression pedal or choose **Toggle** or **Momentary** on switches. Toggle responds to a CC crossing 64 upwards. Momentary follows the switch and can be inverted. If the controller itself alternates 127 and 0 on each press, choose Momentary. A Note On triggers a switch and Note Off releases it.
 4. Save the rig. Each file and DAW session stores up to 256 assignments. Undo and Redo include mapping edits. **Global map** keeps the current assignments when opening another rig file in this editor. Slot assignments use physical positions. A parameter waits for the matching block or plugin in that position.
@@ -139,7 +139,7 @@ The detector uses about 0.11 seconds of input history. Audio capture runs only w
 | Delay | Patina (Bucket Delay), Parallax (MicroPitch Delay), Prism (Crystals Reverse Delay), Nebula, FRACTURE |
 | Reverb | Afterglow (Ambient FDN Verb), Ethereal, IR Reverb |
 | Utility | Transpose, Relay (Pre-Amp Looper) |
-| Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), Baffle (Dual-IR Cabinet) |
+| Amp and cabinet | Foundry (NAM Capture Loader), Kiln (AIDA-X Loader), [FORGE](docs/POWER_AMP_TSM.md) (Power Amp), Baffle (Dual-IR Cabinet) |
 | Routing | Fork (Splitter), Alloy (Mixer) |
 
 ### TWIN
