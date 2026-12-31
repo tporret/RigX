@@ -1239,6 +1239,49 @@ int dirtTest(bool yellowOnly = false)
 
 int nativeStateTest()
 {
+    {
+        using namespace rigx;
+        RigXAudioProcessor plugin;
+        plugin.prepareToPlay(48000,128);
+        auto& graph=plugin.getGraphEngine();
+        if(!loaded(graph.selectBuiltIn(0,BuiltInType::halo))) return 81;
+        auto* mode=graph.spatialHost[0][haloStart];
+        if(!mode || mode->getNumSteps()!=5) return 82;
+        {
+            BlockFaceplateView face(graph);
+            face.setSize(1270,420);
+            face.showSlot(0,"HALO");
+            auto* effect=findWidget<juce::ComboBox>(face,"Effect");
+            auto* vibe=findWidget<juce::ComboBox>(face,"Vibe Mode");
+            auto* cross=findWidget<juce::Slider>(face,"Crossover");
+            auto* pan=findWidget<juce::ComboBox>(face,"Pan Law");
+            if(!effect || !vibe || !cross || !pan) return 86;
+            const char* names[]={"Optical Tremolo","Bias Tremolo","Harmonic Tremolo","Uni-Vibe","Auto-Pan"};
+            for(int i:{0,1,2,3,4,0,3}) {
+                mode->setValueNotifyingHost(i*.25f);
+                face.sync();
+                if(effect->getText()!=names[i] || vibe->getParentComponent()->isVisible()!=(i==3)
+                   || cross->getParentComponent()->isVisible()!=(i==2)
+                   || pan->getParentComponent()->isVisible()!=(i==4)) return 87;
+            }
+        }
+        auto id=MidiLearnEngine::parameter(graph,0,"expression");
+        if(!graph.midiLearn.bind({id,0xb0,1,11})) return 83;
+        juce::AudioBuffer<float> audio(2,128);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::controllerEvent(1,11,127),0);
+        for(int n=0;n<40;++n) {
+            audio.clear();
+            plugin.processBlock(audio,midi);
+            midi.clear();
+        }
+        if(graph.spatialHost[0][haloStart+12]->getValue()<.99f) return 84;
+        juce::MemoryBlock saved;
+        plugin.getStateInformation(saved);
+        mode->setValueNotifyingHost(0);
+        plugin.setStateInformation(saved.getData(),int(saved.getSize()));
+        if(mode->getValue()!=.75f || !graph.midiLearn.find(id)) return 85;
+    }
     rigx::NativeSettings controls;
     juce::AudioBuffer<float> silence(2, 37);
     for (const auto& effect : rigx::nativeEffects)

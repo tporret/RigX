@@ -269,8 +269,24 @@ inline constexpr SpatialControl spatialControls[]{
     {BuiltInType::powerAmp,"powerAmp","depth","Depth","%",0,100,35},
     {BuiltInType::powerAmp,"powerAmp","load","Load"," ",0,1,0,"Reactive|Flat"},
     {BuiltInType::powerAmp,"powerAmp","output","Output","dB",-24,12,-3},
+    {BuiltInType::halo,"halo","mode","Effect"," ",0,4,0,"Optical Tremolo|Bias Tremolo|Harmonic Tremolo|Uni-Vibe|Auto-Pan"},
+    {BuiltInType::halo,"halo","vibe","Vibe Mode"," ",0,1,0,"Chorus|Vibrato"},
+    {BuiltInType::halo,"halo","cross","Crossover","Hz",150,1500,650},
+    {BuiltInType::halo,"halo","pan","Pan Law"," ",0,1,0,"Mono-safe|Power"},
+    {BuiltInType::halo,"halo","rate","Rate","Hz",0.1f,15,4},
+    {BuiltInType::halo,"halo","wave","Wave"," ",0,4,0,"Sine|Triangle|Ramp up|Ramp down|Soft square"},
+    {BuiltInType::halo,"halo","clock","Clock"," ",0,2,0,"Free|Tap|Host"},
+    {BuiltInType::halo,"halo","division","Division"," ",0,8,0,"1/4|1/8|1/8T|1/8D|1/16|1/2|1/1|1/4T|1/4D"},
+    {BuiltInType::halo,"halo","tap","Tap","",0,1,0},
+    {BuiltInType::halo,"halo","depth","Depth","%",0,100,65},
+    {BuiltInType::halo,"halo","mix","Mix","%",0,100,100},
+    {BuiltInType::halo,"halo","target","Target"," ",0,3,0,"Off|Rate|Depth|Mix"},
+    {BuiltInType::halo,"halo","expression","Expression","%",0,100,0},
+    {BuiltInType::halo,"halo","heel","Heel","%",0,100,0},
+    {BuiltInType::halo,"halo","toe","Toe","%",0,100,100},
 };
-inline constexpr size_t powerAmpStart=std::size(spatialControls)-11;
+inline constexpr size_t haloStart=std::size(spatialControls)-15;
+inline constexpr size_t powerAmpStart=haloStart-11;
 inline constexpr size_t timberStart=powerAmpStart-9;
 static_assert(spatialControls[timberStart].type==BuiltInType::timber);
 inline constexpr size_t undertowStart=timberStart-36;
@@ -295,7 +311,7 @@ inline constexpr size_t squeezeExtras=bigSqueezeStart+19;
 inline constexpr size_t squeezeDelta=squeezeExtras+12;
 static_assert(spatialControls[squeezeDelta].type==BuiltInType::bigSqueeze);
 inline bool isSpatial(BuiltInType type) {
-    return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture || type==BuiltInType::bigSqueeze || type==BuiltInType::twin || type==BuiltInType::sculpt || type==BuiltInType::ember || type==BuiltInType::timber || type==BuiltInType::powerAmp;
+    return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture || type==BuiltInType::bigSqueeze || type==BuiltInType::twin || type==BuiltInType::sculpt || type==BuiltInType::ember || type==BuiltInType::timber || type==BuiltInType::powerAmp || type==BuiltInType::halo;
 }
 struct SpatialState {
     // Latency is fixed at node construction. Only the message thread changes quality.
@@ -304,6 +320,8 @@ struct SpatialState {
     std::atomic<float> sculptCut[8]{}, sculptTrim{0};
     std::atomic<int> audition{0};
     std::atomic<float> bandReduction[3]{};
+    double hostPpq=0; // Audio thread only, advanced per graph chunk.
+    bool hasPpq=false;
     std::atomic<float> hostBpm{0};
     std::atomic<bool> held{false}, momentary{false};
     std::atomic<int> noiseStatus{0};

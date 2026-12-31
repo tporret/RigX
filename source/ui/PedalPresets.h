@@ -16,6 +16,9 @@ inline std::vector<PedalPreset> pedalPresets(BuiltInType type)
                               {"Long decay",{{"Threshold",-67.f},{"Release",320.f}}}};
         case T::squeeze: return {{"Even picking",{{"Ratio",2.f},{"Attack",18.f},{"Mix",.7f}}},
                                  {"Country snap",{{"Ratio",6.f},{"Attack",25.f},{"Release",85.f},{"Makeup",3.f}}}};
+        case T::halo: return {
+            {"Brown Tide",{{"mode",2.f},{"rate",3.2f},{"depth",78.f},{"cross",520.f}}},
+            {"Midnight Swirl",{{"mode",3.f},{"rate",1.4f},{"depth",92.f}}}};
         case T::powerAmp: return {
             {"6L6 clean",{{"drive",0.f},{"nfb",65.f},{"sag",18.f}}},
             {"EL34 crunch",{{"tube",0.f},{"drive",15.f},{"nfb",25.f},{"sag",60.f}}}};

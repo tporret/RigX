@@ -3,6 +3,7 @@
 #include "Transpose.h"
 #include "Ethereal.h"
 #include "../dsp/Patina.h"
+#include "../dsp/Halo.h"
 #include "../dsp/Fracture.h"
 #include "Silence.h"
 #include "../dsp/Hush.h"
@@ -611,7 +612,8 @@ struct SpatialNode final : SlotProcess
     double tailSeconds() const noexcept override
     {
         // GraphEngine accounts for automated freeze and smear at query time.
-        if constexpr (Offset==powerAmpStart) return 0.5;
+        if constexpr (Offset==haloStart) return .25;
+        else if constexpr (Offset==powerAmpStart) return 0.5;
         else if constexpr (Offset==97) return 240.;
         else if constexpr (Offset==72) return 160.;
         else if constexpr (Offset==66) return 0;
@@ -634,6 +636,7 @@ struct SpatialNode final : SlotProcess
         auto n=size_t(audio.getNumSamples());
         auto params=read(std::make_index_sequence<Count>{});
         if constexpr(requires { dsp.duck; }) state.configure<spatialControls[Offset].type>(dsp.duck);
+        if constexpr (Offset==haloStart) dsp.transport(state.hostBpm.load(),state.hostPpq,state.hasPpq);
         if constexpr (Offset==72 || Offset==97) dsp.hostBpm=state.hostBpm.load();
         if constexpr (Offset==59) if(state.momentary.load()) params.freeze=1;
         dsp.process({audio.getWritePointer(0),n},{audio.getWritePointer(1),n},params);
@@ -817,6 +820,7 @@ std::unique_ptr<SlotProcess> makeNativeEffect(BuiltInType type, NativeSettings& 
         case BuiltInType::twin: return std::make_unique<Twin>(s.spatial);
         case BuiltInType::bigSqueeze: return std::make_unique<BigSqueeze>(s.spatial);
         case BuiltInType::fracture: return std::make_unique<SpatialNode<Fracture,97,20>>(s.spatial);
+        case BuiltInType::halo: return std::make_unique<SpatialNode<Halo,haloStart,15>>(s.spatial);
         case BuiltInType::patina: return std::make_unique<SpatialNode<Patina,72,25>>(s.spatial);
         case BuiltInType::silence:
             if(s.spatial.hush) return std::make_unique<Hush>(s.spatial);

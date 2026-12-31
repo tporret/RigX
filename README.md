@@ -2,7 +2,7 @@
 
 A free guitar workstation for Windows x64. Build custom signal chains, load your favorite plugins, explore amplifier captures, practice and record. Run RigX standalone or as a VST3 effect in your DAW. No subscriptions.
 
-**RigX v0.9.8** brings the studio workspace, asset catalog and DSP improvements together. Check **Settings → About** for the version and format.
+**RigX v0.9.81** adds HALO vintage modulation to the Mod library. Check **Settings → About** for the version and format.
 
 **Factory tones** — All 25 factory rigs use five Amalgam Audio amp-and-cab captures. Download them separately using the [capture setup guide](assets/starter_pack/Factory/README.md). The native effects work without these downloads.
 
@@ -262,6 +262,15 @@ Find the outputs under `build-release/RigX_artefacts/Release/` in `Standalone/Ri
 The [portable C++20 spatial library](source/dsp/spatial/README.md) includes independent build instructions. See the [manifest schema](docs/MANIFEST_SCHEMA.md) for effect descriptors.
 
 ## Changelog
+
+### v0.9.81 - HALO vintage modulation
+
+Choose **Library / Mod / HALO**. Try Brown Tide for harmonic tremolo or Midnight Swirl for four-stage Uni-Vibe. These circuit-inspired models have not been calibrated against a specific hardware unit.
+
+- **Effect** selects Optical Tremolo, Bias Tremolo, Harmonic Tremolo, Uni-Vibe or Auto-Pan. Crossover, Vibe Mode and Pan Law appear only for their respective effects. For pure vibrato select Uni-Vibe, Vibrato and 100% Mix.
+- **Pulse** sets waveform and clock. Free uses Rate. In Tap mode click Tap once per quarter note. HALO averages four intervals and starts a new sequence after two seconds. Host follows tempo and playback PPQ when available, falling back to Rate without tempo. Both timed modes use Division (T for triplet, D for dotted).
+- **Pedal** targets Rate (Free clock), Depth or Mix. Use MIDI Learn on Expression and move the pedal. Heel and Toe are percentages of the range. Swap them to reverse the sweep.
+- **Auto-pan** defaults to Mono-safe for mono guitar on both channels. It preserves the sum with up to 6 dB extra peak level on one side. Leave headroom or select Power for equal-power panning, which can lose 3 dB in mono at the extremes. With different left and right material, the balance affects the sum under either law.
 
 ### v0.9.8 — DSP and real-time performance
 

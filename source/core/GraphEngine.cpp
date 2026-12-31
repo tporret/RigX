@@ -381,6 +381,10 @@ void GraphEngine::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffe
         inputCheck.process(chunk.getReadPointer(0),chunk.getReadPointer(1),count);
         jam.schedule(looper,count);
         audioGraph.processBlock(chunk, emptyMidi);
+        for(size_t i=0;i<slotCount;++i) {
+            auto& state=effects[i].spatial;
+            if(state.hasPpq) state.hostPpq+=count*double(state.hostBpm.load())/(60.*hostRate.load());
+        }
         jam.mixAfterGraph(chunk,looper);
         silenceNonFinite(chunk); // Include routing sums and backing audio before limiting.
         if(masterEnabled())

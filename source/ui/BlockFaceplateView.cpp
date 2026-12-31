@@ -81,6 +81,10 @@ Place place(rigx::BuiltInType type, const juce::String& label)
                     any({"Filter","Reverb","Mix"})?"Space":
                     any({"Hold","Reverse","Bloom"})?"Performance":
                     any({"Sync","Tempo","Division"})?"Clock":"Phrase loop",label};
+        case T::halo:
+            return { any({"Effect","Vibe Mode","Crossover","Pan Law"}) ? "Voice" :
+                     any({"Rate","Wave","Clock","Division","Tap"}) ? "Pulse" :
+                     any({"Depth","Mix"}) ? "Level" : "Pedal", label };
         case T::patina:
             return {any({"Character","Gain","Tone","Blend"})?"Character":
                     any({"Motion","Rate","Depth","Width"})?"Motion":
@@ -230,7 +234,7 @@ struct BlockFaceplateView::Dial final : juce::Component
             menu.setTitle(param.label);
             menu.addItemList(param.choices, 1);
             menu.onChange = [this] { change(float(menu.getSelectedItemIndex()) / float(param.choices.size() - 1)); };
-            cell = 132;
+            cell = panel.panelType==rigx::BuiltInType::halo && param.id=="mode" ? 190 : 132;
         }
         else
         {
@@ -375,6 +379,8 @@ struct BlockFaceplateView::Dial final : juce::Component
         const auto s = param.display();
         if (s != value)
         {
+            if (panel.panelType==rigx::BuiltInType::halo && param.id=="mode" && value.isNotEmpty())
+                panel.resized(); // Also follows preset recalls and host automation.
             value = s;
             if (slider.isVisible()) slider.setDescription(s);
             repaint();
@@ -1374,6 +1380,15 @@ void BlockFaceplateView::resized()
     if(panelType==rigx::BuiltInType::silence)
         for(auto& group:groups) if(group.name=="HUSH Live")
             for(auto* d:group.dials) d->setVisible(graph.effects[index].spatial.hush);
+    if(panelType==rigx::BuiltInType::halo) {
+        const int effect=juce::roundToInt(4.f*graph.effects[index].spatial.params[rigx::haloStart].load());
+        for(auto& dial:controls) {
+            const auto& id=dial->param.id;
+            if(id=="vibe") dial->setVisible(effect==3);
+            if(id=="cross") dial->setVisible(effect==2);
+            if(id=="pan") dial->setVisible(effect==4);
+        }
+    }
     // Hosted parameters wrap independently. Keep native circuit sections together.
     const int count = int(controls.size());
     int cell = 108;
@@ -1407,7 +1422,7 @@ void BlockFaceplateView::resized()
         {
             if(!group.dials.empty() && !group.dials.front()->isVisible()) { group.area={}; continue; }
             int w = 2 * groupPad;
-            for (auto* dial : group.dials) w += cellWidth(*dial);
+            for (auto* dial : group.dials) if(dial->isVisible()) w += cellWidth(*dial);
             if (x && x + w > usable) { x = 0; ++rows; }
             group.area = {x, rows - 1, w, 0};
             x += w;
@@ -1454,6 +1469,7 @@ void BlockFaceplateView::resized()
             int x = group.area.getX() + groupPad;
             for (auto* dial : group.dials)
             {
+                if(!dial->isVisible()) continue;
                 dial->setBounds(x, group.area.getY() + heading, cellWidth(*dial), pitch - heading - 5);
                 x += cellWidth(*dial);
             }

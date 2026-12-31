@@ -361,7 +361,7 @@ namespace
 const juce::StringArray kinds { "empty", "gate", "dualIR", "splitter", "mixer", "nam", "aidax", "hosted",
                                 "squeeze", "lift", "verdant", "riot", "velvet", "contour",
                                 "yellowDrive", "chainsaw", "blueChorus", "dimension", "jetFlange",
-                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze", "twin", "sculpt", "ember", "timber", "powerAmp" };
+                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze", "twin", "sculpt", "ember", "timber", "powerAmp", "halo" };
 
 std::vector<Binding> routingControls(GraphEngine& graph, const RoutingPlan& plan)
 {

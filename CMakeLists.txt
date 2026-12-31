@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(RigX VERSION 0.9.8 LANGUAGES CXX)
+project(RigX VERSION 0.9.81 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -135,6 +135,8 @@ target_link_libraries(RigX PRIVATE RigXProfiles RigXSpatial RigXSpectral
 option(RIGX_BUILD_TESTS "Build RigX unit tests" ON)
 if (RIGX_BUILD_TESTS)
     enable_testing()
+    add_executable(RigXHaloTests tests/HaloTests.cpp)
+    add_test(NAME RigXHalo COMMAND RigXHaloTests)
     add_executable(RigXSpectralTests tests/SpectralTests.cpp)
     target_link_libraries(RigXSpectralTests PRIVATE RigXSpectral)
     add_test(NAME RigXFaceplates COMMAND RigXTests --faceplates)
