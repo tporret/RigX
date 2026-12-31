@@ -1,14 +1,24 @@
-# RigX v0.9.5 — Amalgam Audio capture evaluation
+# RigX — Your tone. Your gear. Your rules.
 
-All 25 factory rigs use only Amalgam Audio amp-and-cab captures. This independent preview uses the v0.9.5 engine. The five NAM files are separate downloads.
+A free guitar workstation for Windows x64. Build custom signal chains, load your favorite plugins, explore amplifier captures, practice and record. Run RigX standalone or as a VST3 effect in your DAW. No subscriptions.
 
-RigX is a free guitar workstation for Windows x64. Play through an audio interface in the standalone app or record through the VST3 effect in your DAW.
+**Development branch** — This source includes the v0.9.6 asset foundation and v0.9.7 workstation updates. Both are unreleased. The build still reports v0.9.5. The downloadable preview below predates these changes.
+
+**Factory tones** — All 25 factory rigs use five Amalgam Audio amp-and-cab captures. Download them separately using the [capture setup guide](assets/starter_pack/Factory/README.md). The native effects work without these downloads.
 
 [Download the Amalgam capture preview for Windows x64](https://github.com/tporret/RigX/releases/download/v0.9.5-amalgam.1/RigX-v0.9.5-Amalgam-Windows-x64.zip) · [Release notes](https://github.com/tporret/RigX/releases/tag/v0.9.5-amalgam.1) · [Changelog](#changelog)
 
-**New in v0.9.5** — Choose **Equalization > TIMBER** to shape an acoustic pickup with seven body profiles, reduce string squeak and boom, and adjust stereo microphone placement. For your own body impulses, choose **+ New > TIMBER - Dual IR**.
+## Quick start for the development build
 
-## Installation
+1. Open **Settings → Audio & MIDI** in standalone and select your interface. Start with the output low. In a DAW, choose the interface in the host and monitor the guitar track.
+2. In **Guitar input**, play a few chords and choose the channel that responds. Lower interface gain if the meter approaches clipping.
+3. Click the rig selector to browse **Factory**, **Personal** or **Favorites**. Select a rig to inspect its blocks and missing dependencies, then choose **Load rig**. Tags, author and notes stay on this computer.
+4. Double-click an empty slot to search the **Library**. Use **Import** for personal captures and IRs. **Refresh** updates the file list. **Scan FX** checks trusted plugin folders.
+5. Use **Save As** for your own version of a factory rig. Keep its captures and IRs with it when moving a project. A `.rigx` file references those files and does not embed them.
+
+For keyboard navigation, see **Settings → Keyboard**. On the signal chain, the arrow keys move between slots, **B** toggles bypass and **Enter** opens the Library for an empty slot. Click a parameter readout to type a value. **Shift-drag** makes fine adjustments and **Ctrl-click** restores the default.
+
+## Installation of the v0.9.5 preview
 
 Extract the complete ZIP. Run `Standalone/RigX.exe` with its adjacent assets folder, or copy the entire `VST3/RigX.vst3` bundle into your VST3 directory and rescan. The binaries are unsigned. Keep the licenses with the distribution.
 
@@ -16,7 +26,7 @@ Follow the [five-capture setup guide](assets/starter_pack/Factory/README.md). Th
 
 Try **23 - Chisel Point** for SCULPT dynamic EQ, **24 - Copper Bloom** for EMBER multiband drive and **25 - Dead Air** for HUSH Live before a high-gain amp.
 
-## Start playing
+## Start playing in the preview
 
 1. In the standalone app, open **Options** and select your audio device, guitar input and stereo outputs. The Windows build supports ASIO. In a DAW, use the host's audio settings.
 2. Open **Rig**, select an empty slot and choose a block from **Library**. Start with Serial for a single chain. Choose parallel paths, cascaded splits or Nested Dual to blend multiple tones. RigX compensates for reported processing latency across branches.
@@ -243,7 +253,7 @@ Use Visual Studio 2022 C++ Build Tools, the Windows SDK, Git, CMake and JUCE 8.0
 ```powershell
 git clone --depth 1 --branch 8.0.6 https://github.com/juce-framework/JUCE.git external/JUCE
 .\build-release.ps1
-cmake --build build-release --config Release --target RigXTests RigXJamChordTests RigXSpatialTests RigXSpectralTests --parallel 4
+cmake --build build-release --config Release --target RigXTests RigXPowerTests RigXJamChordTests RigXSpatialTests RigXSpectralTests --parallel 4
 ctest --test-dir build-release -C Release --output-on-failure
 ```
 
@@ -252,6 +262,21 @@ Find the outputs under `build-release/RigX_artefacts/Release/` in `Standalone/Ri
 The [portable C++20 spatial library](source/dsp/spatial/README.md) includes independent build instructions. See the [manifest schema](docs/MANIFEST_SCHEMA.md) for effect descriptors.
 
 ## Changelog
+
+### v0.9.7 — Studio workspace and usability (unreleased)
+
+- Reorganized Rig, Jam and Tuner navigation, preset controls, stereo meters and the Library. Added a standalone setup guide and centralized audio, MIDI and library settings.
+- Added source and folder filters, shared favorites, capture metadata, multi-file import and searchable preset annotations. Preview a rig before loading it.
+- Added signal-flow arrows and clickable checks for missing assets, repeated cabinet or power stages and capture compatibility with [FORGE](docs/POWER_AMP_TSM.md). Independent parallel paths are checked separately. Warnings never change routing automatically.
+- Updated processor faceplates with clearer scales, factory-default markers and editable readouts. Added keyboard controls, focus indicators and adaptive sizing for Settings and the preset browser.
+- Reduced idle repainting and added scaling, keyboard, routing and offline performance checks.
+
+### v0.9.6 — Asset management foundation (unreleased, phase A)
+
+- Added a [shared asset catalog](docs/ASSET_CATALOG.md) for factory and personal rigs, NAM and AIDA-X captures, cabinet and reverb IRs, and hosted plugin dependencies.
+- Recorded creator, source, distribution status and SHA-256 fingerprints for 25 rigs and five separately downloaded captures in the [factory manifest](assets/starter_pack/Factory/Factory.rigassets). Added integrity, duplicate and release archive checks.
+- Preserved existing absolute paths and added relative fallback references for moved rig folders and libraries. The preset browser reports missing dependencies before loading.
+- The planned asset recovery interface, bundled capture distribution and Windows installer are still pending.
 
 ### v0.9.5 — Windows x64 release
 

@@ -1,4 +1,7 @@
+#include "ui/RigBrowser.h"
+#include "ui/StudioSettings.h"
 #include "ui/RigTemplates.h"
+#include "ui/ForgeNotice.h"
 #include "ui/PedalPresets.h"
 #include "ui/PedalSpectrum.h"
 #include "PluginProcessor.h"
@@ -13,6 +16,9 @@
 #if defined(_MSC_VER) && defined(_DEBUG)
 #include <crtdbg.h>
 #endif
+
+void startJamAllocationCheck(int&);
+void endJamAllocationCheck();
 
 namespace
 {
@@ -121,10 +127,195 @@ int meterTest()
     render(.75f,-.125f);
     if (audio.getSample(0,4)!=.75f || audio.getSample(1,9)!=-.125f) return 5;
     meters->update(processor,false);
-    for (int width:{1000,1280,1800})
+    for (int width:{1000,1100,1179,1180,1280,1440,1800,2400})
     {
         editor.setSize(width,720);
         if (meters->getWidth()<170 || !checkEditorImage(editor)) return 6;
+        for (auto* child : editor.getChildren())
+        {
+            if (!child->isVisible() || child->getY() >= 54) continue;
+            if (!dynamic_cast<juce::Button*>(child) && !dynamic_cast<juce::ComboBox*>(child)) continue;
+            if (child->getBounds().intersects(meters->getBounds())) return 7;
+            if (dynamic_cast<juce::ComboBox*>(child) && child->getWidth() < 180) return 8;
+        }
+    }
+    auto* chain=findWidget<SignalChainView>(editor);
+    auto* divider=findWidget<juce::Component>(editor,"Resize slot editor");
+    auto* browser=findWidget<RigBrowser>(editor);
+    auto* settings=findWidget<StudioSettings>(editor);
+    auto* drawer=findWidget<BlockFaceplateView>(editor);
+    if (!chain || !divider || !browser || !settings || !drawer) return 9;
+    if (!chain->getWantsKeyboardFocus() || !divider->getWantsKeyboardFocus()) return 10;
+    auto press=[](juce::Component& c,int code){return c.keyPressed(juce::KeyPress(code));};
+    if (!press(*chain,juce::KeyPress::endKey) || chain->selected+1!=graph.routing().count) return 11;
+    if (!press(*chain,juce::KeyPress::homeKey) || !press(*chain,juce::KeyPress::rightKey)
+        || chain->selected!=1 || !chain->getTitle().contains("slot 2")) return 12;
+    if (press(*chain,'B') || !press(*chain,juce::KeyPress::leftKey)) return 13;
+    if (graph.selectBuiltIn(0,BuiltInType::squeeze).failed()) return 14;
+    chain->select(0);
+    if (!press(*chain,'B') || !graph.getSlot(0)->bypassed || !chain->getTitle().contains("bypassed")) return 15;
+    if (!press(*chain,'B') || graph.getSlot(0)->bypassed) return 16;
+    editor.setSize(1280,850);
+    int initial=drawer->getHeight();
+    if (!press(*divider,juce::KeyPress::upKey) || drawer->getHeight()!=initial+24
+        || !press(*divider,juce::KeyPress::homeKey) || drawer->getHeight()!=initial) return 17;
+    const auto original=juce::JSON::toString(rigx::RigSerializer::snapshot(graph));
+    auto output=juce::SystemStats::getEnvironmentVariable("RIGX_SCALE_PREVIEW",{});
+    for (auto size:{juce::Point<int>(1000,600),{1280,720},{1536,864},{1920,1080},{2400,1400}})
+    {
+        editor.setSize(size.x,size.y);
+        for (auto* overlay:std::initializer_list<juce::Component*>{settings,browser})
+        {
+            if (overlay==settings) settings->open(false); else browser->open({});
+            auto cover=editor.getLocalArea(overlay,overlay->getLocalBounds());
+            if (!cover.contains(editor.getLocalBounds()) || cover.getWidth()>size.x+2 || cover.getHeight()>size.y+2) return 18;
+            for (auto* child:overlay->getChildren())
+                if (child->isVisible() && !editor.getLocalBounds().contains(editor.getLocalArea(child,child->getLocalBounds()))) return 19;
+            if (size.x==1920 && !checkEditorImage(editor)) return 20;
+            if (!press(*overlay,juce::KeyPress::escapeKey) || overlay->isVisible()) return 21;
+        }
+    }
+    editor.setSize(1000,600);
+    for (float scale:{1.f,1.25f,1.5f,1.75f,2.f})
+    {
+        auto t=juce::Time::getMillisecondCounterHiRes();
+        auto image=editor.createComponentSnapshot(editor.getLocalBounds(),true,scale);
+        if (image.getWidth()!=juce::roundToInt(scale*1000) || image.getHeight()!=juce::roundToInt(scale*600)) return 22;
+        std::cout<<"Snapshot "<<int(scale*100)<<"% "<<(juce::Time::getMillisecondCounterHiRes()-t)<<" ms\n";
+        if (output.isNotEmpty())
+        {
+            juce::FileOutputStream out(juce::File(output).getChildFile("scale-"+juce::String(int(scale*100))+".png"));
+            out.setPosition(0); out.truncate();
+            if (!juce::PNGImageFormat().writeImageToStream(image,out)) return 23;
+        }
+    }
+    if (original!=juce::JSON::toString(rigx::RigSerializer::snapshot(graph))) return 24;
+    return 0;
+}
+
+// Offline timing probe. Report the measurements without asserting machine-specific deadlines.
+int profileEditor()
+{
+    RigXAudioProcessor processor;
+    processor.prepareToPlay(48000,64);
+    auto& graph=processor.getGraphEngine();
+    if (graph.setTemplate(rigx::RoutingPlan::dual).failed()) return 1;
+    size_t i=0;
+    for (auto type:{BuiltInType::gate,BuiltInType::squeeze,BuiltInType::verdant,
+                    BuiltInType::blueChorus,BuiltInType::bucketDelay,BuiltInType::ambientFdnVerb})
+        if (graph.selectBuiltIn(i++,type).failed()) return 2;
+    RigXAudioProcessorEditor editor(processor);
+    juce::AudioBuffer<float> audio(2,64);
+    juce::MidiBuffer midi;
+    std::vector<double> durations;
+    durations.reserve(3000);
+    int allocs=0;
+    for (int n=0;n<3200;++n)
+    {
+        for (int k=0;k<64;++k)
+            for (int ch=0;ch<2;++ch) audio.setSample(ch,k,.12f*std::sin(.035f*float(n*64+k)));
+        if (n==200) startJamAllocationCheck(allocs);
+        const auto t=juce::Time::getHighResolutionTicks();
+        processor.processBlock(audio,midi);
+        auto elapsed=juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks()-t);
+        if (n>=200) durations.push_back(elapsed*1.e6);
+        if (!std::isfinite(audio.getMagnitude(0,64))) { if (n>=200) endJamAllocationCheck(); return 3; }
+    }
+    endJamAllocationCheck();
+    std::sort(durations.begin(),durations.end());
+    std::cout<<"64 samples at 48 kHz, 3000 blocks, microseconds: median "<<durations[1500]
+             <<" p99 "<<durations[2969]<<" max "<<durations.back()<<" allocations "<<allocs<<std::endl;
+    return 0;
+}
+
+int browserTest(rigx::GraphEngine& graph)
+{
+    juce::TemporaryFile temp;
+    const auto root=temp.getFile(), library=root.getChildFile("Library");
+    struct Cleanup { juce::File dir; ~Cleanup(){dir.deleteRecursively();} };
+    if (library.createDirectory().failed()) return 41;
+    Cleanup cleanup{root};
+    const auto nam=root.getChildFile("Studio Preamp.nam");
+    if (!nam.replaceWithText(R"({"metadata":{"gear_type":"amp","modeled_by":"Studio"}})")
+        || !PresetBrowser::copyAsset(nam,library)) return 42;
+    const auto copy=library.getChildFile(nam.getFileName());
+    if (!nam.replaceWithText("{}") || PresetBrowser::copyAsset(nam,library)
+        || PresetBrowser::inspectCapture(copy)!="amp  /  Studio"
+        || PresetBrowser::inspectCapture(nam)!="Preamp (filename)") return 43;
+    auto sub=library.getChildFile("Vintage");
+    if (sub.createDirectory().failed() || !PresetBrowser::copyAsset(nam,sub)) return 49;
+    auto prefs=root.getChildFile("favorites.json");
+    for (int pass=0;pass<2;++pass)
+    {
+        PresetBrowser browser(graph,prefs);
+        browser.setSize(256,514);
+        browser.folder=library;
+        browser.changed=[]{};
+        browser.status=[](juce::String){};
+        juce::File loaded;
+        browser.activate=[&](int i){loaded=browser.items[size_t(i)].file;};
+        browser.refresh();
+        auto* scope=findWidget<juce::ComboBox>(browser,"Library view");
+        auto* list=findWidget<juce::ListBox>(browser,"Library");
+        auto* favorite=findWidget<juce::TextButton>(browser,"Favorite");
+        auto* load=findWidget<juce::TextButton>(browser,"Load");
+        if (!scope || !list || !favorite || !load) return 44;
+        scope->setSelectedId(pass?7:4,juce::sendNotificationSync);
+        if (!pass)
+        {
+            auto* folders=findWidget<juce::ComboBox>(browser,"Library folder filter");
+            if (!folders || !folders->isVisible() || folders->getNumItems()<3) return 50;
+            for (int j=0;j<folders->getNumItems();++j)
+                if (folders->getItemText(j)=="Library root") folders->setSelectedItemIndex(j,juce::sendNotificationSync);
+        }
+        if (list->getListBoxModel()->getNumRows()!=2) return 45;
+        list->selectRow(1);
+        if (!favorite->isVisible() || favorite->getToggleState()!=bool(pass)) return 46;
+        load->onClick();
+        if (loaded!=copy) return 47;
+        favorite->onClick();
+        if (pass && (list->getListBoxModel()->getNumRows()!=0 || load->isVisible())) return 48;
+    }
+    auto personal=library.getChildFile("Night Session.rigx");
+    if (rigx::RigSerializer::save(personal,graph).failed()) return 60;
+    const auto original=personal.loadFileAsString();
+    PresetBrowser sidebar(graph,prefs);
+    sidebar.changed=[]{};
+    sidebar.folder=library;
+    sidebar.refresh();
+    for (int pass=0;pass<2;++pass)
+    {
+        RigBrowser browser(sidebar);
+        browser.setSize(1000,600);
+        juce::File loaded;
+        browser.recall=[&](juce::File f){loaded=f;};
+        browser.dismiss=[&]{browser.setVisible(false);};
+        browser.open(personal);
+        auto* tags=findWidget<juce::TextEditor>(browser,"Preset tags");
+        auto* notes=findWidget<juce::TextEditor>(browser,"Preset notes");
+        auto* search=findWidget<juce::TextEditor>(browser,"Search presets");
+        auto* saved=findWidget<juce::TextButton>(browser,"Favorites");
+        auto* star=findWidget<juce::TextButton>(browser,"Favorite");
+        auto* list=findWidget<juce::ListBox>(browser,"Preset list");
+        auto* load=findWidget<juce::TextButton>(browser,"Load rig");
+        if (!tags || !notes || !search || !saved || !star || !list || !load) return 61;
+        if (!pass)
+        {
+            tags->setText("Clean, Ambient",false);
+            notes->setText("Neck pickup",false);
+            star->onClick();
+            if (!sidebar.isFavorite(personal) || personal.loadFileAsString()!=original) return 62;
+            continue;
+        }
+        if (tags->getText()!="Clean, Ambient" || notes->getText()!="Neck pickup" || !star->getToggleState()) return 63;
+        saved->onClick();
+        if (list->getListBoxModel()->getNumRows()!=1) return 64;
+        search->setText("unmatched tokens",false); search->onTextChange();
+        if (load->isVisible() || list->getListBoxModel()->getNumRows()!=0) return 65;
+        search->setText("ambient NECK",false); search->onTextChange();
+        if (list->getListBoxModel()->getNumRows()!=1 || loaded!=juce::File()) return 66;
+        load->onClick();
+        if (loaded!=personal || browser.isVisible()) return 67;
     }
     return 0;
 }
@@ -137,9 +328,67 @@ int newRigTest()
     if (graph.selectBuiltIn(0,BuiltInType::gate).failed()) return 1;
     RigXAudioProcessorEditor editor(processor);
     editor.setSize(1000,600);
+    if (int error=browserTest(graph)) return error;
+    auto* browser=findWidget<RigBrowser>(editor);
+    if (!browser) return 68;
+    for (auto* child:editor.getChildren())
+        if (auto* box=dynamic_cast<juce::ComboBox*>(child); box && bool(box->getProperties()["studioPreset"]))
+            box->showPopup();
+    if (!browser->isVisible()) return 69;
+    auto renderPath=juce::SystemStats::getEnvironmentVariable("RIGX_BROWSER_PNG",{});
+    if (renderPath.isNotEmpty())
+    {
+        juce::FileOutputStream out{juce::File(renderPath)};
+        out.setPosition(0); out.truncate();
+        juce::PNGImageFormat().writeImageToStream(editor.createComponentSnapshot(editor.getLocalBounds()),out);
+    }
+    if (!browser->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)) || browser->isVisible()) return 70;
+    auto* settings=findWidget<juce::TextButton>(editor,"Settings");
+    auto* studio=findWidget<StudioSettings>(editor);
+    if (!settings || !studio || studio->isVisible()) return 30;
+    auto original=juce::JSON::toString(rigx::RigSerializer::snapshot(graph));
+    settings->onClick();
+    if (!studio->isVisible() || studio->devices.isVisible() || studio->getBounds()!=editor.getLocalBounds()) return 31;
+    auto* keyboard=findWidget<juce::TextButton>(*studio,"Keyboard");
+    if (!keyboard || !keyboard->isVisible()) return 71;
+    keyboard->onClick();
+    if (!keyboard->getToggleState() || !studio->getTitle().contains("Keyboard")) return 72;
+    if (!checkEditorImage(editor)) return 73;
+    studio->standalone=true;
+    studio->deviceName="No device selected";
+    studio->open(true);
+    if (!studio->devices.isVisible() || keyboard->isVisible()) return 32;
+    auto* next=findWidget<juce::TextButton>(*studio,"Continue");
+    if (!next) return 33;
+    for (int i=0;i<3;++i)
+    {
+        auto path=juce::SystemStats::getEnvironmentVariable("RIGX_SETUP_PREVIEW",{});
+        if (path.isNotEmpty())
+        {
+            juce::FileOutputStream out(juce::File(path).getChildFile("setup"+juce::String(i)+".png"));
+            out.setPosition(0); out.truncate();
+            juce::PNGImageFormat().writeImageToStream(editor.createComponentSnapshot(editor.getLocalBounds()),out);
+        }
+        if (studio->input.isVisible()!=(i==1) || studio->folder.isVisible()!=(i==2)) return 34;
+        next->onClick();
+    }
+    studio->standalone=false;
+    if (studio->isVisible() || original!=juce::JSON::toString(rigx::RigSerializer::snapshot(graph))) return 35;
+    settings->onClick();
+    if (!studio->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)) || studio->isVisible()) return 36;
     auto* button=findWidget<juce::TextButton>(editor,"Create New Rig");
     if (!button || button->getWidth()<40) return 2;
+    auto* drawer = findWidget<BlockFaceplateView>(editor);
+    auto* library = findWidget<PresetBrowser>(editor);
+    auto* toggle = findWidget<juce::TextButton>(editor, "Library");
+    if (!drawer || !library || !toggle || drawer->findBlock.isVisible()) return 13;
     editor.createRig(1);
+    if (!drawer->findBlock.isVisible()) return 14;
+    toggle->setToggleState(false, juce::dontSendNotification);
+    toggle->onClick();
+    if (library->isVisible()) return 15;
+    drawer->findBlock.onClick();
+    if (!library->isVisible() || !toggle->getToggleState()) return 16;
     auto* undo=findWidget<juce::TextButton>(editor,"Undo");
     auto* redo=findWidget<juce::TextButton>(editor,"Redo");
     if (!undo || !redo || graph.routing().layout!=rigx::RoutingPlan::serial) return 3;
@@ -147,6 +396,14 @@ int newRigTest()
     if (graph.getSlot(0)->type!=BuiltInType::gate || graph.inputMode!=0) return 4;
     redo->onClick();
     if (graph.inputMode!=1 || graph.routing().count!=12) return 5;
+    settings->onClick();
+    studio->open(true);
+    next->onClick();
+    studio->input.setSelectedItemIndex(2,juce::sendNotificationSync);
+    studio->dismissed();
+    if (graph.inputMode!=2) return 37;
+    undo->onClick();
+    if (graph.inputMode!=1) return 38;
     for (auto& slot:graph.getSlots()) if (slot.occupied) return 6;
     juce::TemporaryFile file(".rigx");
     if (rigx::RigSerializer::save(file.getFile(),graph).failed()) return 7;
@@ -1310,6 +1567,97 @@ bool writeImpulse(const juce::File& file, float amplitude)
     return writer->writeFromAudioSampleBuffer(impulse, 0, 32);
 }
 
+int assetCatalogTest()
+{
+    using Catalog=rigx::AssetCatalog;
+    using Health=Catalog::Health;
+    using Kind=Catalog::Kind;
+    Catalog installed(juce::File{});
+    if (installed.discover().failed()) return 1;
+    installed.verify();
+    int rigs=0, models=0, local=0, uses=0;
+    for (const auto& item:installed.entries)
+    {
+        if (!item.factory || item.expected.isEmpty() || item.duplicateOf.isNotEmpty()) return 2;
+        if (item.kind==Kind::rig)
+        {
+            if (item.health!=Health::ready || item.distribution!="included") return 3;
+            ++rigs;
+            auto dependencies=installed.dependencies(juce::JSON::parse(item.file),item.file,{});
+            if (dependencies.empty()) return 4;
+            for (const auto& d:dependencies)
+            {
+                if (d.kind!=Kind::nam || !d.reference.startsWith("factory://")) return 5;
+                ++uses;
+            }
+        }
+        else
+        {
+            if (item.kind!=Kind::nam || item.creator!="Amalgam Audio" || item.distribution!="local-only") return 6;
+            ++models;
+            if (item.health==Health::ready) ++local;
+            else if (item.health!=Health::missing) return 7;
+        }
+    }
+    std::cout<<rigs<<" presets, "<<uses<<" NAM references, "<<local<<"/"<<models<<" local captures verified"<<std::endl;
+    if (rigs!=25 || uses!=27 || models!=5) return 8;
+    juce::TemporaryFile temp;
+    auto root=temp.getFile(), factory=root.getChildFile("Factory"), user=root.getChildFile("Personal");
+    auto session=user.getChildFile("Original"), moved=user.getChildFile("Moved session");
+    if (factory.createDirectory().failed() || session.createDirectory().failed()) return 9;
+    struct Cleanup {juce::File dir; ~Cleanup(){dir.deleteRecursively();}} cleanup{root};
+    Catalog assets(user,factory);
+    auto preset=session.getChildFile("Test.rigx");
+    for (auto ref:{"factory://../file.nam","factory://bad.wav","rig://../escape.wav",
+                   "library://../escape.wav","library://C:/file.wav","rig://sub//file.nam"})
+        if (assets.resolve(ref,preset)!=juce::File()) return 10;
+    auto a=session.getChildFile("Cab A.wav"), b=session.getChildFile("Cab B.wav");
+    if (!writeImpulse(a,.5f) || !writeImpulse(b,.25f)) return 11;
+    RigXAudioProcessor proc;
+    proc.prepareToPlay(48000,64);
+    auto& graph=proc.getGraphEngine();
+    if (graph.selectBuiltIn(0,BuiltInType::dualIR,a,b).failed() || rigx::RigSerializer::save(preset,graph).failed()) return 12;
+    auto data=juce::JSON::parse(preset);
+    auto slot=data["slots"][0];
+    if (slot["a"].toString()!=a.getFullPathName() || slot["relativeA"].toString()!="rig://Cab A.wav"
+        || slot["relativeB"].toString()!="rig://Cab B.wav") return 13;
+    if (!session.moveFileTo(moved)) return 14;
+    auto relocated=moved.getChildFile("Test.rigx");
+    RigXAudioProcessorEditor editor(proc);
+    if (editor.loadPreset(relocated).failed() || graph.getSlot(0)->fileA!=moved.getChildFile("Cab A.wav")
+        || graph.getSlot(0)->fileB!=moved.getChildFile("Cab B.wav")) return 15;
+    if (!moved.getChildFile("Cab A.wav").copyFileTo(user.getChildFile("Copy.wav"))) return 16;
+    auto model=user.getChildFile("Test.aidax");
+    if (!model.replaceWithText("{}")) return 17;
+    if (assets.discover().failed()) return 18;
+    assets.verify();
+    int duplicates=0;
+    for (auto& asset:assets.entries)
+    {
+        if (asset.factory || asset.health!=Health::ready || asset.distribution!="unknown") return 19;
+        if (asset.duplicateOf.isNotEmpty()) ++duplicates;
+    }
+    if (duplicates!=1) return 20;
+    auto deps=assets.dependencies(juce::JSON::parse(R"({"slots":[{"type":"aidax","a":"library://Test.aidax"},
+        {"type":"hosted","plugin":"available"},{"type":"hosted","plugin":"missing"},
+        {"type":"namPedal","a":"library://Missing.nam"},{"type":"irReverb","a":"rig://Cab B.wav"}]})"),relocated,{"available"});
+    if (deps.size()!=5 || !deps[0].available || !deps[1].available || deps[2].available
+        || deps[3].available || !deps[4].available || deps[4].slot!=5) return 21;
+    auto f=factory.getChildFile("Test.rigx"), manifest=factory.getChildFile("Factory.rigassets");
+    if (!f.replaceWithText("{}")) return 22;
+    auto text=juce::String(R"({"version":1,"assets":[{"id":"rig.test","kind":"rig","path":"Test.rigx",
+        "creator":"RigX","source":"Test","distribution":"included","sha256":"HASH"}]})").replace("HASH",Catalog::digest(f));
+    if (!manifest.replaceWithText(text) || assets.discover().failed()) return 23;
+    if (!f.replaceWithText("changed")) return 24;
+    assets.verify();
+    if (assets.entries.front().health!=Health::changed || !f.deleteFile()) return 25;
+    assets.verify();
+    if (assets.entries.front().health!=Health::missing) return 26;
+    if (!manifest.replaceWithText(text.replace("Test.rigx","../Test.rigx")) || assets.discover().wasOk()
+        || assets.entries.empty() || assets.entries.front().factory) return 27;
+    return 0;
+}
+
 int templatesTest()
 {
     namespace t = rigx::templates;
@@ -2194,6 +2542,31 @@ int pedalToolsTest()
             juce::ModifierKeys(flags|juce::ModifierKeys::leftButtonModifier),1,0,0,0,0,
             knob,knob,{}, {0,0},{},clicks,x!=0);
     };
+    auto* dial=knob->getParentComponent();
+    auto clickReadout=[&](int flags) {
+        auto pos=juce::Point<float>(float(dial->getWidth()/2),float(dial->getHeight()-9));
+        dial->mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),pos,
+            juce::ModifierKeys(flags|juce::ModifierKeys::leftButtonModifier),1,0,0,0,0,
+            dial,dial,{},pos,{},1,false));
+    };
+    if (!knob->getProperties().contains("rigxDefault")) return 51;
+    clickReadout(0);
+    if (!field->isVisible()) return 52;
+    field->setText("-37",false);
+    field->onEscapeKey();
+    if (field->isVisible() || edits!=0 || std::abs(comp.threshold+20)>.001f) return 53;
+    clickReadout(0);
+    field->setText("-24",false);
+    field->onReturnKey();
+    if (edits!=1 || std::abs(comp.threshold+24)>.001f) return 54;
+    clickReadout(juce::ModifierKeys::ctrlModifier);
+    if (edits!=2 || std::abs(comp.threshold+20)>.001f) return 55;
+    if (!knob->getWantsKeyboardFocus() || !knob->keyPressed(juce::KeyPress(juce::KeyPress::returnKey))
+        || !field->isVisible()) return 56;
+    field->setText("-30",false); field->onReturnKey();
+    if (std::abs(comp.threshold+30)>.001f) return 57;
+    if (!knob->keyPressed(juce::KeyPress(juce::KeyPress::homeKey,juce::ModifierKeys::ctrlModifier,0))
+        || std::abs(comp.threshold+20)>.001f) return 58;
     knob->mouseDoubleClick(event(0,2,0));
     if(!field->isVisible()) return 5;
     field->setText("-31.25",false); field->onReturnKey();
@@ -3183,6 +3556,164 @@ int spatialRoutingTest()
     return 0;
 }
 
+int powerAmpTest()
+{
+    {
+        using namespace rigx;
+        if(ui::group(nativeEffect(BuiltInType::powerAmp)->category,BuiltInType::powerAmp)!=ui::amp) return 22;
+        RoutingPlan plan;
+        if(!loaded(RoutingPlan::make(RoutingPlan::dual,{1,1,1,1},plan))) return 23;
+        std::array<Slot,4> slots{};
+        auto note=[&]{
+            auto checks=ui::chainChecks(plan,slots);
+            return checks.empty()?juce::String():checks.front().message;
+        };
+        slots[1].type=BuiltInType::nam;
+        slots[1].fileA=juce::File::getCurrentWorkingDirectory().getChildFile("[AMP] JCM.nam");
+        slots[2].type=BuiltInType::powerAmp;
+        if(note().isNotEmpty()) return 24;
+        slots[2].type=BuiltInType::empty;
+        slots[3].type=BuiltInType::powerAmp;
+        if(!note().contains("power amp")) return 25;
+        slots[1].gearType="preamp";
+        if(note().isNotEmpty()) return 26;
+        slots[1].gearType="amp_cab";
+        if(!note().contains("Baffle")) return 27;
+        std::atomic<bool> bypass{true};
+        slots[3].bypassed.flag=&bypass;
+        if(note().isNotEmpty()) return 28;
+        bypass=false;
+        slots[1].gearType.clear();
+        slots[1].fileA=slots[1].fileA.getSiblingFile("JMP CLEAN.nam");
+        if(!note().contains("unknown")) return 29;
+        slots[1].fileA=slots[1].fileA.getSiblingFile("[PREAMP] JMP CLEAN.nam");
+        if(note().isNotEmpty()) return 30;
+        slots[2].type=BuiltInType::powerAmp;
+        if (!note().contains("also runs FORGE")) return 31;
+        slots[1].type=slots[2].type=BuiltInType::dualIR;
+        slots[3].type=BuiltInType::empty;
+        if (note().isNotEmpty()) return 32;
+        slots[3].type=BuiltInType::dualIR;
+        if (!note().contains("also runs a cabinet")) return 33;
+        slots[1].type=BuiltInType::nam;
+        slots[1].gearType="amp_cab";
+        slots[2].type=BuiltInType::irReverb;
+        if (!note().contains("may include a cabinet")) return 34;
+        bypass=true;
+        if (note().isNotEmpty()) return 35;
+        slots[2].unavailable=new juce::DynamicObject();
+        slots[2].unavailable.getDynamicObject()->setProperty("plugin","test");
+        if (!note().contains("Missing plugin")) return 36;
+        if (!loaded(RoutingPlan::make(RoutingPlan::nested,{1,1,1,1,1,1},plan))) return 37;
+        ui::SignalRoutes routes(plan);
+        if (routes.upstream[3][1] || routes.upstream[4][3] || !routes.upstream[5][4]) return 38;
+        for (auto e:plan.edges)
+            if (routes.through(e,3) != (e.to!=1 && e.from!=1 && e.to!=4 && e.from!=4)) return 39;
+    }
+    {
+        RigXAudioProcessor processor;
+        processor.prepareToPlay(48000,64);
+        auto& graph=processor.getGraphEngine();
+        if (!loaded(graph.setTemplate(rigx::RoutingPlan::serial))) return 40;
+        for (size_t i=0;i<3;++i)
+            if (!loaded(graph.selectBuiltIn(i,BuiltInType::powerAmp))) return 41;
+        RigXAudioProcessorEditor editor(processor);
+        editor.setSize(1000,600);
+        auto* chain=findWidget<SignalChainView>(editor);
+        auto* show=findWidget<juce::TextButton>(editor,"Show slot");
+        auto* next=findWidget<juce::TextButton>(editor,"Next");
+        if (!chain || !show || !next || !show->isVisible() || !next->isVisible() || chain->checks.size()!=2) return 42;
+        next->onClick();
+        show->onClick();
+        if (chain->selected!=2 || !checkEditorImage(editor)) return 43;
+        chain->bypass(2);
+        if (next->isVisible() || !show->isVisible()) return 44;
+        chain->bypass(1);
+        if (show->isVisible() || !chain->checks.empty()) return 45;
+    }
+    using namespace rigx;
+    for(int rate:{44100,48000,96000})
+    for(int layout=RoutingPlan::serial;layout<=RoutingPlan::nested;++layout) {
+        Render r;
+        auto& graph=r.graph;
+        graph.prepareToPlay(rate,64);
+        if(!loaded(graph.setTemplate(layout))) return 1;
+        graph.setMasterEnabled(true);
+        int masterDelay=graph.getLatencySamples();
+        graph.setMasterEnabled(false);
+        const auto& sections=graph.routing().sections;
+        auto slot=sections[layout==1?0:layout==RoutingPlan::nested?3:1].start;
+        if(!loaded(graph.selectBuiltIn(slot,BuiltInType::powerAmp))) return 2;
+        if(layout==RoutingPlan::cascade &&
+           !loaded(graph.selectBuiltIn(sections[4].start,BuiltInType::powerAmp))) return 3;
+        int expected=layout==RoutingPlan::cascade?32:16;
+        if(graph.getLatencySamples()!=expected) return 4;
+        graph.setMasterEnabled(true);
+        if(graph.getLatencySamples()!=expected+masterDelay) return 9;
+        graph.setMasterEnabled(false);
+        graph.effects[slot].spatial.set(powerAmpStart+4,.73f);
+        auto data=RigSerializer::snapshot(graph);
+        graph.effects[slot].spatial.set(powerAmpStart+4,.15f);
+        if(!loaded(RigSerializer::restore(data,graph)) ||
+           std::abs(graph.effects[slot].spatial.params[powerAmpStart+4]-.73f)>.001f) return 5;
+        for(bool bypass:{false,true,false}) {
+            graph.setSlotBypassed(slot,bypass);
+            if(layout==RoutingPlan::cascade) graph.setSlotBypassed(graph.routing().sections[4].start,bypass);
+            int count=0;
+            startJamAllocationCheck(count);
+            for(int n=0;n<24;n++) r.constant(0,0);
+            endJamAllocationCheck();
+            if(count) return 10;
+            if(graph.getLatencySamples()!=expected) return 6;
+            r.audio.clear();
+            r.audio.setSample(0,0,.1f);
+            graph.processBlock(r.audio,r.midi);
+            int peak=0;
+            for(int i=0;i<64;i++) {
+                auto x=r.audio.getSample(0,i);
+                if(!std::isfinite(x) || (bypass && std::abs(x-(i==expected?.1f:0.f))>1.e-5f)) return 7;
+                if(std::abs(x)>std::abs(r.audio.getSample(0,peak))) peak=i;
+            }
+            if(peak!=expected) return 8;
+        }
+    }
+    RigXAudioProcessor plugin;
+    plugin.prepareToPlay(48000,64);
+    auto& graph=plugin.getGraphEngine();
+    if(!loaded(graph.selectBuiltIn(0,BuiltInType::powerAmp))) return 11;
+    auto* parameter=graph.spatialHost[0][powerAmpStart];
+    if(!parameter || parameter->getNumSteps()!=4) return 12;
+    parameter->setValueNotifyingHost(1.f);
+    if(graph.effects[0].spatial.params[powerAmpStart]!=1.f) return 13;
+    juce::MemoryBlock saved;
+    plugin.getStateInformation(saved);
+    parameter->setValueNotifyingHost(0.f);
+    plugin.setStateInformation(saved.getData(),int(saved.getSize()));
+    if(parameter->getValue()!=1.f || plugin.getLatencySamples()!=graph.getLatencySamples()) return 14;
+    RigXAudioProcessorEditor editor(plugin);
+    auto* panel=findWidget<BlockFaceplateView>(editor);
+    auto* undo=findWidget<juce::TextButton>(editor,"Undo");
+    auto* redo=findWidget<juce::TextButton>(editor,"Redo");
+    auto* ab=findWidget<juce::TextButton>(editor,"A/B");
+    if(!panel || !undo || !redo || !ab) return 15;
+    panel->showSlot(0,"FORGE");
+    auto* tube=findWidget<juce::ComboBox>(*panel,"Tube");
+    if(!tube || tube->getNumItems()!=4 || !checkEditorImage(*panel)) return 16;
+    tube->setSelectedItemIndex(0,juce::sendNotificationSync);
+    if(parameter->getValue()!=0.f) return 17;
+    undo->onClick();
+    if(parameter->getValue()!=1.f) return 18;
+    redo->onClick();
+    if(parameter->getValue()!=0.f) return 19;
+    ab->onClick();
+    parameter->setValueNotifyingHost(1.f);
+    ab->onClick();
+    if(parameter->getValue()!=0.f) return 20;
+    ab->onClick();
+    if(parameter->getValue()!=1.f) return 21;
+    return 0;
+}
+
 int routingTest()
 {
     using rigx::RoutingPlan;
@@ -3394,6 +3925,7 @@ int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI initialise;
     if(argc==2 && std::string_view(argv[1])=="--faceplates") return faceplateTest();
+    if(argc==2 && std::string_view(argv[1])=="--asset-catalog") return assetCatalogTest();
     if(argc==2 && std::string_view(argv[1])=="--factory") return factoryTest();
     if (argc==3 && std::string_view(argv[1])=="--midi") return midiTest(argv[2]);
     if (argc==3 && std::string_view(argv[1])=="--persistence")
@@ -3405,6 +3937,7 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--calibration") return calibrationTest();
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-pitch") return tunerPitchTest();
     if (argc == 2 && std::string_view(argv[1]) == "--tuner-editor") return tunerEditorTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--power-amp") return powerAmpTest();
     if (argc == 2 && std::string_view(argv[1]) == "--timber") return timberTest();
     if (argc == 2 && std::string_view(argv[1]) == "--undertow") return undertowTest();
     if (argc == 2 && std::string_view(argv[1]) == "--hush") return hushTest();
@@ -3468,6 +4001,7 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--editor")
         return editorTest();
     if (argc == 2 && std::string_view(argv[1]) == "--templates") return templatesTest();
+    if (argc == 2 && std::string_view(argv[1]) == "--ui-profile") return profileEditor();
     if (argc == 2 && std::string_view(argv[1]) == "--meters") return meterTest();
     if (argc == 2 && std::string_view(argv[1]) == "--new-rig") return newRigTest();
     if (argc == 2 && std::string_view(argv[1]) == "--manifest")

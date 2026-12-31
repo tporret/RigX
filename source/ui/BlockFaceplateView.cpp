@@ -57,6 +57,9 @@ Place place(rigx::BuiltInType type, const juce::String& label)
             return { any({ "Low", "High" }) ? "Tone" : "Gain", label };
         case T::twin:
             return { any({"Width","Tone","Mix"}) ? "Stereo" : "Performance", label };
+        case T::powerAmp:
+            return {any({"Tube","Wiring","Inverter"})?"Circuit":any({"Drive","Bias","Sag"})?"Power":
+                    any({"NFB","Presence","Depth"})?"Feedback":"Secondary",label};
         case T::timber:
             return {any({"Profile","Body","Boom"})?"Guitar":any({"De-Quack","Squeak","Air"})?"Strings":"Microphones",label};
         case T::ember:
@@ -251,9 +254,15 @@ struct BlockFaceplateView::Dial final : juce::Component
             editor.setName(param.label+" value");
             editor.setJustification(juce::Justification::centred);
             editor.setInputRestrictions(16,"0123456789+.-");
-            editor.onEscapeKey=[this]{ editor.setVisible(false); };
+            editor.onEscapeKey=[this]{
+                editor.setVisible(false);
+                if (slider.isShowing()) slider.grabKeyboardFocus();
+            };
             editor.onFocusLost=[this]{ if(editor.isVisible()) commitNumber(); };
-            editor.onReturnKey=[this]{ commitNumber(); };
+            editor.onReturnKey=[this]{
+                commitNumber();
+                if (slider.isShowing()) slider.grabKeyboardFocus();
+            };
             slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             slider.setSliderStyle(knob ? juce::Slider::RotaryHorizontalVerticalDrag
                                        : juce::Slider::LinearHorizontal);
@@ -272,7 +281,8 @@ struct BlockFaceplateView::Dial final : juce::Component
                 if(dragging) { dragging=false; param.automation->endChangeGesture(); }
             };
             cell = knob ? 104 : 150;
-            slider.setTooltip(param.label+"  |  Shift-drag: fine  |  Ctrl-click: reset  |  Double-click: "+
+            setRepaintsOnMouseActivity(true);
+            slider.setTooltip(param.label+"  |  Shift-drag: fine  |  Ctrl-click: reset  |  Click value or double-click: "+
                               (panel.bound?"enter 0-100%":"enter value"));
         }
         sync();
@@ -280,6 +290,25 @@ struct BlockFaceplateView::Dial final : juce::Component
 
     float factory=0;
     juce::TextEditor editor;
+    juce::Rectangle<int> readoutBounds() const
+    {
+        return getLocalBounds().removeFromBottom(18).reduced(5,0);
+    }
+    bool overValue(juce::Point<int> point) const
+    {
+        return isEnabled() && slider.isVisible() && !editor.isVisible()
+            && value.isNotEmpty() && readoutBounds().contains(point);
+    }
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        setMouseCursor(overValue(e.getPosition())?juce::MouseCursor::IBeamCursor:juce::MouseCursor::NormalCursor);
+    }
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (!e.mods.isLeftButtonDown() || e.mods.isPopupMenu() || !overValue(e.getPosition())) return;
+        if (e.mods.isCtrlDown()) slider.resetValue();
+        else slider.enterNumber();
+    }
     void commitNumber() {
         auto number=editor.getText().trim();
         editor.setVisible(false);
@@ -347,6 +376,7 @@ struct BlockFaceplateView::Dial final : juce::Component
         if (s != value)
         {
             value = s;
+            if (slider.isVisible()) slider.setDescription(s);
             repaint();
         }
     }
@@ -374,10 +404,20 @@ struct BlockFaceplateView::Dial final : juce::Component
         g.setColour(isEnabled() ? text : muted);
         g.drawFittedText(caption, getLocalBounds().removeFromTop(16).reduced(3,0), juce::Justification::centred, 1, 0.75f);
         if (value.isEmpty() || menu.isVisible()) return;
-        const auto readout = getLocalBounds().removeFromBottom(18).reduced(6,0);
+        const auto readout = readoutBounds();
+        const bool active=moving || editor.isVisible() || slider.isMouseOverOrDragging()
+            || (isMouseOver() && overValue(getMouseXYRelative()));
+        const auto light=slider.isVisible()?slider.findColour(juce::Slider::trackColourId):panel.swatch;
+        const auto glass=readout.toFloat().reduced(.5f);
+        g.setColour(juce::Colours::white.withAlpha(.12f));
+        g.fillRoundedRectangle(glass.translated(0,.7f),3);
         g.setColour(base);
-        g.fillRoundedRectangle(readout.toFloat(), 3);
-        g.setFont(ui::font(12.5f, true));
+        g.fillRoundedRectangle(glass,3);
+        g.setColour(active?light.brighter(.35f):juce::Colours::black.withAlpha(.55f));
+        g.drawRoundedRectangle(glass,3,1);
+        g.setColour(juce::Colours::white.withAlpha(.05f));
+        g.fillRoundedRectangle(glass.reduced(2,1).withHeight(6),2);
+        g.setFont(ui::font(13.f, true));
         g.setColour(isEnabled() ? panel.swatch.interpolatedWith(text, 0.74f) : muted);
         g.drawFittedText(value, readout, juce::Justification::centred, 1, 0.8f);
     }
@@ -839,15 +879,25 @@ struct BlockFaceplateView::Strip final : juce::Component
         g.setGradientFill(juce::ColourGradient(control.interpolatedWith(enamel, 0.35f), 0, p.getY(),
                                                base.interpolatedWith(enamel, 0.12f), 0, p.getBottom(), false));
         g.fillRoundedRectangle(p, 8);
-        g.setColour(ink.withAlpha(0.36f));
+        juce::ColourGradient edgeLight(juce::Colours::white.withAlpha(.22f),0,p.getY(),
+                                       juce::Colours::black.withAlpha(.52f),0,p.getBottom(),false);
+        edgeLight.addColour(.03,juce::Colours::white.withAlpha(.02f));
+        edgeLight.addColour(.96,juce::Colours::transparentBlack);
+        g.setGradientFill(edgeLight);
+        g.drawRoundedRectangle(p.reduced(2.f),6,2.2f);
+        g.setColour(ink.withAlpha(0.42f));
         g.drawRoundedRectangle(p.reduced(0.5f), 8, 1);
         for (int x : {plate.getX()+10, plate.getRight()-10})
             for (int y : {plate.getY()+10, plate.getBottom()-10})
             {
+                const auto head=juce::Rectangle<float>(7,7).withCentre({float(x),float(y)});
                 g.setColour(base);
-                g.fillEllipse(float(x-3), float(y-3), 6, 6);
-                g.setColour(muted);
-                g.drawLine(float(x-1),float(y+1),float(x+1),float(y-1),1);
+                g.fillEllipse(head.expanded(1));
+                g.setGradientFill(juce::ColourGradient(ink,head.getX(),head.getY(),rule,head.getX(),head.getBottom(),false));
+                g.fillEllipse(head);
+                g.setColour(base);
+                const float tilt=x==plate.getX()+10?1.5f:-1.5f;
+                g.drawLine(float(x)-2,float(y)+tilt,float(x)+2,float(y)-tilt,1.3f);
             }
         const auto* selected=owner.graph.getSlot(owner.index);
         const auto* style=ui::finishFor(owner.panelType);
@@ -1057,6 +1107,9 @@ BlockFaceplateView::BlockFaceplateView(rigx::GraphEngine& g) : graph(g), strip(s
     calibration->beforeEdit=[this]{ if(beforeEdit) beforeEdit(); };
     addChildComponent(*calibration);
     addAndMakeVisible(viewport);
+    addChildComponent(findBlock);
+    findBlock.setTooltip("Open the library and search for a block for this slot");
+    findBlock.setColour(juce::TextButton::buttonOnColourId, ui::studio::champagne);
     for (auto* b:{&previous,&next,&browse}) addChildComponent(b);
     addChildComponent(captures);
     auto choose=[this](int offset)
@@ -1113,6 +1166,7 @@ void BlockFaceplateView::closeNative()
 
 void BlockFaceplateView::detach()
 {
+    findBlock.setVisible(false);
     closeNative();
     strip->finishNode();
     tools->finishDrag();
@@ -1152,6 +1206,7 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
     }
     const auto* effect = rigx::nativeEffect(type);
     const bool loaded = slot && slot->occupied;
+    findBlock.setVisible(slot && !loaded && !slot->unavailable.isObject());
     if(loaded && type==T::nam && !slot->unavailable.isObject()) calibration->attach(i);
     const auto theme = bound ? bound->descriptor().theme : rigx::isSpatial(type) ? juce::String("reverb_slate") : juce::String();
 
@@ -1160,6 +1215,7 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
     title = ! slot ? name.substring(0, 1) + name.substring(1).toLowerCase()
           : named ? name : juce::String(loaded ? "Unloaded block" : "Empty slot");
     category = ! slot ? juce::String("ROUTING")
+             : slot->type==rigx::BuiltInType::powerAmp ? juce::String("POWER AMP")
              : named ? juce::String(ui::categories[ui::group(graph, i)].name).toUpperCase() : juce::String();
     accent = slot ? ui::tint(slot->path) : gold;
     lane.clear();
@@ -1218,6 +1274,8 @@ void BlockFaceplateView::showSlot(std::size_t i, const juce::String& name)
             group = groups.insert(group, { spot.section, {}, {} });
         controls.push_back(std::make_unique<Dial>(*this, std::move(binding), spot.label, colour));
         controls.back()->factory=defaults.at(controls.size()-1);
+        if (controls.back()->slider.isRotary())
+            controls.back()->slider.getProperties().set("rigxDefault",controls.back()->factory);
         group->dials.push_back(controls.back().get());
         strip->addAndMakeVisible(*controls.back());
     }
@@ -1292,6 +1350,7 @@ void BlockFaceplateView::resized()
     if(tools->isVisible()) tools->setBounds(r.removeFromTop(36).reduced(ui::margin,0));
     if(calibration->isVisible()) calibration->setBounds(r.removeFromTop(60));
     viewport.setBounds(r.reduced(8, 4));
+    findBlock.setBounds(viewport.getBounds().withSizeKeepingCentre(154, 32).translated(0, 32));
     if (loopPanel)
     {
         const int w = viewport.getWidth(), h = viewport.getHeight();
@@ -1356,10 +1415,12 @@ void BlockFaceplateView::resized()
         }
     }
     const int heading = bound ? 0 : captionHeight;
+    // Keep the first bank and its values visible at the minimum window height.
     const int pitch = panelType==rigx::BuiltInType::bigSqueeze
         ? juce::jlimit(100,128,(available-20)/2)
-        : juce::jlimit((rail && rows>1 ? 96 : 102) + heading, 152 + heading, (available - 24) / rows);
+        : juce::jlimit((rail ? 79 : 96) + heading, 152 + heading, (available - 24) / rows);
     const int height = rows * pitch + 24;
+    const int rowInset = available<125 && rail ? 6 : 10;
     const int width = room - (height > available ? gutter : 0);
     const int label = rail ? rail : (width >= widest + 212 && rows == 1 ? 164 : 0);
     const int span = widest + label + 48;
@@ -1388,7 +1449,7 @@ void BlockFaceplateView::resized()
             if(group.area.getWidth()==0) continue;
             const int row = group.area.getY();
             group.area.setPosition(origin + (widest - widths[size_t(row)]) / 2 + group.area.getX(),
-                                   top + 10 + row * pitch);
+                                   top + rowInset + row * pitch);
             group.area.setHeight(pitch);
             int x = group.area.getX() + groupPad;
             for (auto* dial : group.dials)
@@ -1497,6 +1558,18 @@ void BlockFaceplateView::paint(juce::Graphics& g)
             g.setFont(ui::font(13));
             g.drawText("Audio passes through. Settings retained. Restore the file and run Scan FX.",
                        area.translated(0,12),juce::Justification::centred,true);
+            return;
+        }
+        if (findBlock.isVisible())
+        {
+            g.setColour(text);
+            g.setFont(ui::font(20, true));
+            g.drawText("Add a block to slot " + badge, area.withSizeKeepingCentre(area.getWidth(), 26).translated(0,-34),
+                       juce::Justification::centred);
+            g.setColour(ui::studio::label);
+            g.setFont(ui::font(14));
+            g.drawText("Double-click a block in the library or drag it onto the signal chain.",
+                       area.withSizeKeepingCentre(area.getWidth(), 20).translated(0,-7), juce::Justification::centred);
             return;
         }
         const bool empty = ! power.isVisible() && category.isEmpty(), lost = power.isVisible() && category.isEmpty();

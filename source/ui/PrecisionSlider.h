@@ -10,6 +10,9 @@ public:
     std::function<void(double)> directEdit;
     double initial=0;
     PrecisionSlider() {
+        setWantsKeyboardFocus(true);
+        setMouseClickGrabsKeyboardFocus(false);
+        setHelpText("Arrows adjust. Enter edits the value. Control Home restores the default.");
         addChildComponent(number);
         number.setJustification(juce::Justification::centred);
         number.setInputRestrictions(16,"0123456789+.-");
@@ -43,8 +46,35 @@ public:
         else juce::Slider::mouseUp(e);
         active=false;
     }
+    void focusGained(FocusChangeType cause) override {
+        juce::Slider::focusGained(cause);
+        repaint();
+        if (auto* view=findParentComponentOfClass<juce::Viewport>())
+        {
+            auto area=view->getLocalArea(this,getLocalBounds()).expanded(6,20);
+            auto offset=view->getViewPosition();
+            if (area.getX()<0) offset.x+=area.getX();
+            else if (area.getRight()>view->getViewWidth()) offset.x+=area.getRight()-view->getViewWidth();
+            if (area.getY()<0) offset.y+=area.getY();
+            else if (area.getBottom()>view->getViewHeight()) offset.y+=area.getBottom()-view->getViewHeight();
+            view->setViewPosition(offset);
+        }
+    }
+    void focusLost(FocusChangeType cause) override { juce::Slider::focusLost(cause); repaint(); }
+    bool keyPressed(const juce::KeyPress& key) override {
+        if (!isEnabled() || active || number.isVisible()) return false;
+        if (key==juce::KeyPress::returnKey) { beginEntry(); return true; }
+        if (key.getKeyCode()==juce::KeyPress::homeKey && key.getModifiers().isCtrlDown()) {
+            if (resetValue) resetValue(); else apply(initial);
+            return true;
+        }
+        return juce::Slider::keyPressed(key);
+    }
     void mouseDoubleClick(const juce::MouseEvent& e) override {
         if(e.mods.isCtrlDown()) return;
+        beginEntry();
+    }
+    void beginEntry() {
         if(enterNumber) { enterNumber(); return; }
         if(getTextBoxPosition()!=NoTextBox) { showTextBox(); return; }
         number.setBounds(getLocalBounds().withSizeKeepingCentre(getWidth(),24));

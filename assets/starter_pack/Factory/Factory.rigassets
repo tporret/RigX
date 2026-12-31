@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "rigx.factory.01",
+      "kind": "rig",
+      "path": "01 - Little Wing.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "1b4241b2d09bb8836ba2ba9e3d8ac84760fbae11bc8f53ea64b7098d7858f145"
+    },
+    {
+      "id": "rigx.factory.02",
+      "kind": "rig",
+      "path": "02 - Sultans of Swing.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "e0309e3f9d9b177b9f06932b0de51e2c0ee710aea191463a2074ac0a43a3b110"
+    },
+    {
+      "id": "rigx.factory.03",
+      "kind": "rig",
+      "path": "03 - Purple Rain.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "9c68a3b1aa0a70fe55628abf277501ac0fea123b6ef51490d21d736a2c3458b2"
+    },
+    {
+      "id": "rigx.factory.04",
+      "kind": "rig",
+      "path": "04 - Where the Streets Have No Name.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "316c795c154f0abf0142a4b32d864ce7274fef1ce5aaf20b77f03b8bf30ee5bf"
+    },
+    {
+      "id": "rigx.factory.05",
+      "kind": "rig",
+      "path": "05 - Pride and Joy.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "83f59e4f438bbb46238fb8aa077231d648a7b02c0660b091c46bbdb9bc5856b0"
+    },
+    {
+      "id": "rigx.factory.06",
+      "kind": "rig",
+      "path": "06 - Back in Black.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "b3c9a180244adc75acc24e49311e8cba0df1c8e2864ba2b4bf1a0ae8a48560b8"
+    },
+    {
+      "id": "rigx.factory.07",
+      "kind": "rig",
+      "path": "07 - Whole Lotta Love.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "97b9440ee2c6131133792c9a9617a83d1c6f670d66f70da6aa8f7881922c0c95"
+    },
+    {
+      "id": "rigx.factory.08",
+      "kind": "rig",
+      "path": "08 - Ain't Talkin' 'Bout Love.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "b0dde049857d641be676f09f53cf3966f52186c5ea3b637ce76163678203033e"
+    },
+    {
+      "id": "rigx.factory.09",
+      "kind": "rig",
+      "path": "09 - Sweet Child O Mine.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "ec1e31bacace6320d8c1c1926c384aac2b217f67d2b18a35f4f38f760f25ba0a"
+    },
+    {
+      "id": "rigx.factory.10",
+      "kind": "rig",
+      "path": "10 - Comfortably Numb.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "66895dc89c8b7ee5e7cbdf37b263de519d012daf3bde0e618e38c3c942bd0289"
+    },
+    {
+      "id": "rigx.factory.11",
+      "kind": "rig",
+      "path": "11 - Every Breath You Take.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "7c1828746511224a8b38e6d7134c035fc7c64d77620749ff529cdeb252a50631"
+    },
+    {
+      "id": "rigx.factory.12",
+      "kind": "rig",
+      "path": "12 - Smells Like Teen Spirit.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "b4739339a47aa706dd82de8f03657c243ced222f7035c142398eb91b67a0e66b"
+    },
+    {
+      "id": "rigx.factory.13",
+      "kind": "rig",
+      "path": "13 - Enter Sandman.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "2dc7573c4d214a0969f79357c527d698e217d6065b408965e42e1dac38843eb2"
+    },
+    {
+      "id": "rigx.factory.14",
+      "kind": "rig",
+      "path": "14 - Schism.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "e6c647e3cd62ce5c8f874a75e5af948a54bfc1e105054f80f48bbc3623703726"
+    },
+    {
+      "id": "rigx.factory.15",
+      "kind": "rig",
+      "path": "15 - Cliffs of Dover.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "e1a30984625051cd5a9b2a5bdb61b8882ff64c6647cd64cfb6fca27f599ab747"
+    },
+    {
+      "id": "rigx.factory.16",
+      "kind": "rig",
+      "path": "16 - Polaroid Summer.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "290f8ca406b81c9dd80781d7d6ad031910a4a596c208d36877fa36648011c95f"
+    },
+    {
+      "id": "rigx.factory.17",
+      "kind": "rig",
+      "path": "17 - Backward Sparks.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "deb3df2c83562154c023b3966bb80a30ca629cc4324af793e36d84aa2ca669e4"
+    },
+    {
+      "id": "rigx.factory.18",
+      "kind": "rig",
+      "path": "18 - Clockwork Glass.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "8edf5cb5a6d230ae7562a660ebb6a3662feec4594d73c4a6dbcd5ce8a0e3b2e9"
+    },
+    {
+      "id": "rigx.factory.19",
+      "kind": "rig",
+      "path": "19 - Satellite Drift.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "997112865475e61ce19db8d75be79a2ad31d5d9e0391c4d3f96d0822edd0c97d"
+    },
+    {
+      "id": "rigx.factory.20",
+      "kind": "rig",
+      "path": "20 - Cathedral of Dust.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "3c2cc1712cc5e4eee7b9a668b14cb938a0c42352b1374379d755cd4cf6e06378"
+    },
+    {
+      "id": "rigx.factory.21",
+      "kind": "rig",
+      "path": "21 - Rivet Line.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "d7f140ea87409161abd49a3dd2bdbc5e84d113eea9a5c1c739c44317658f2232"
+    },
+    {
+      "id": "rigx.factory.22",
+      "kind": "rig",
+      "path": "22 - Glass Horizon.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "519a8a56fa905446b00cf5af82c2f7a505e981bbd996cacb2097a7e983830007"
+    },
+    {
+      "id": "rigx.factory.23",
+      "kind": "rig",
+      "path": "23 - Chisel Point.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "8bdb71ee3df1402532da22b0f343485a335799aa8685229e907eb4b9f0d880e3"
+    },
+    {
+      "id": "rigx.factory.24",
+      "kind": "rig",
+      "path": "24 - Copper Bloom.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "50f24bff4519aabf63c80670351721f0d643936a7f4423590ff2d635508af7c2"
+    },
+    {
+      "id": "rigx.factory.25",
+      "kind": "rig",
+      "path": "25 - Dead Air.rigx",
+      "creator": "RigX",
+      "source": "RigX Factory",
+      "distribution": "included",
+      "sha256": "b7d67d0d4168b815011467637044f292da7d13d470d855057b5dbab9a7550859"
+    },
+    {
+      "id": "amalgam.88775",
+      "kind": "nam",
+      "path": "NAM/FNDR BFSR VB Edge WRM2 CAB FREE.nam",
+      "creator": "Amalgam Audio",
+      "source": "https://www.tone3000.com/tones/fender-super-reverb-1965-edge-of-breakup-a2-88775",
+      "distribution": "local-only",
+      "sha256": "3c308e31061740c915264f13e8fd23b0a106d11c81ffe0ed367946058aecbb08"
+    },
+    {
+      "id": "amalgam.110434",
+      "kind": "nam",
+      "path": "NAM/MTCH HD30 II Edge FAT CAB.nam",
+      "creator": "Amalgam Audio",
+      "source": "https://www.tone3000.com/tones/matchless-hc-30-ef86-edge-of-breakup-110434",
+      "distribution": "local-only",
+      "sha256": "ec50d11f3e5d3eb80d8f7b2cc2fa58f34135b06c7c9c00bc896dcd0264de1fad"
+    },
+    {
+      "id": "amalgam.124373",
+      "kind": "nam",
+      "path": "NAM/MRSH JT100 I Crunch BAL3 CAB2.nam",
+      "creator": "Amalgam Audio",
+      "source": "https://www.tone3000.com/tones/marshall-jtm-100-black-flag-1967-crunch-124373",
+      "distribution": "local-only",
+      "sha256": "fc889f00fd3bc0554c80fa3f53cad77812ae05fc9ab2cca07eb28804ecc875d2"
+    },
+    {
+      "id": "amalgam.121614",
+      "kind": "nam",
+      "path": "NAM/MRSH SJUB LD Drive2 BAL CAB.nam",
+      "creator": "Amalgam Audio",
+      "source": "https://www.tone3000.com/tones/marshall-silver-jubilee-2555-1987-drive-121614",
+      "distribution": "local-only",
+      "sha256": "4c62903cc68ad238299bb5d17ebe8dd405638bfc4baafff489cbbf88df94df5f"
+    },
+    {
+      "id": "amalgam.106343",
+      "kind": "nam",
+      "path": "NAM/MES DRECF RD Gain2 BAL O808 CAB.nam",
+      "creator": "Amalgam Audio",
+      "source": "https://www.tone3000.com/tones/mesa-boogie-dual-rectifier-rev-f-red-channel-od808-high-gain-106343",
+      "distribution": "local-only",
+      "sha256": "82e3eaf16c93be5ee11f07f9e50726101bb759f89eb0dfdca2f28d34506d65e5"
+    }
+  ]
+}

@@ -30,24 +30,30 @@ public:
                    "Amber from -12, red from -3. Click to reset peak holds and clip lights.");
     }
 
+    float inputPeak(int channel) const { return channels[size_t(channel)].held; }
+
     void update(RigXAudioProcessor& processor,bool missed)
     {
         const auto now=juce::Time::getMillisecondCounterHiRes()*.001;
         const float elapsed=float(now-last);
         last=now;
+        const auto previousLoad=load;
+        bool dirty=late!=missed;
         load=juce::roundToInt(100.f*juce::jlimit(0.f,1.f,processor.cpu.load()));
         late=missed;
         for (size_t i=0;i<channels.size();++i)
         {
             auto& c=channels[i];
+            const auto previous=c;
             const float peak=processor.peaks[i].take();
             const float db=juce::Decibels::gainToDecibels(peak,-60.f);
             c.clip |= peak>=1.f;
             c.level=std::max(db,c.level-30.f*elapsed);
             if (db>=c.held) { c.held=db; c.until=now+1.5; }
             else if (now>c.until) c.held=std::max(c.level,c.held-18.f*elapsed);
+            dirty |= previous.level!=c.level || previous.held!=c.held || previous.clip!=c.clip;
         }
-        repaint();
+        if (dirty || previousLoad!=load) repaint();
     }
 
     void mouseDown(const juce::MouseEvent&) override

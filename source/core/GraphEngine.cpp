@@ -572,6 +572,7 @@ std::optional<juce::Result> GraphEngine::modelLoadResult(std::size_t index)
         return slot.result = juce::Result::fail("Audio rate changed during capture load.");
     const auto type = slot.requested;
     const auto file = slot.file;
+    const auto gearType=juce::String::fromUTF8(capture->gearType.c_str());
     if (! slot.node || (slots[index].type==BuiltInType::namPedal)!=(type==BuiltInType::namPedal) || slot.node->latencySamples() != capture->latency)
     {
         auto node = std::make_unique<ModelNode>(models[index], gates[index], inputTap, capture->latency, type==BuiltInType::namPedal);
@@ -588,6 +589,7 @@ std::optional<juce::Result> GraphEngine::modelLoadResult(std::size_t index)
     }
     slots[index].type = type;
     midiLearn.refresh();
+    slots[index].gearType=gearType;
     slots[index].fileA = file;
     slot.installedRate = rate;
     return slot.result = juce::Result::ok();
@@ -668,6 +670,7 @@ bool GraphEngine::replaceSlot(std::size_t index, std::unique_ptr<SlotProcess> pr
     slots[index].occupied = occupied;
     if (slots[index].type == BuiltInType::looper) looper.setActive(false);
     slots[index].type = BuiltInType::empty;
+    slots[index].gearType.clear();
     slots[index].pluginId.clear();
     slots[index].unavailable=juce::var();
     slots[index].fileA = slots[index].fileB = juce::File();

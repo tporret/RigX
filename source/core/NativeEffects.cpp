@@ -10,6 +10,7 @@
 #include "../dsp/Sculpt.h"
 #include "../dsp/Ember.h"
 #include "../dsp/Timber.h"
+#include "../dsp/PowerAmp.h"
 
 namespace rigx
 {
@@ -605,7 +606,8 @@ struct SpatialNode final : SlotProcess
     double tailSeconds() const noexcept override
     {
         // GraphEngine accounts for automated freeze and smear at query time.
-        if constexpr (Offset==97) return 240.;
+        if constexpr (Offset==powerAmpStart) return 0.5;
+        else if constexpr (Offset==97) return 240.;
         else if constexpr (Offset==72) return 160.;
         else if constexpr (Offset==66) return 0;
         else if constexpr (Offset==59) return 0;
@@ -794,6 +796,7 @@ std::unique_ptr<SlotProcess> makeNativeEffect(BuiltInType type, NativeSettings& 
         case BuiltInType::crystalsReverseDelay: return std::make_unique<SpatialNode<spatial::CrystalsReverseDelay,20,8>>(s.spatial);
         case BuiltInType::ceiling: return std::make_unique<SpatialNode<spatial::Ceiling,28,3>>(s.spatial);
         case BuiltInType::flux: return std::make_unique<SpatialNode<spatial::Flux,31,12>>(s.spatial);
+        case BuiltInType::powerAmp: return std::make_unique<SpatialNode<PowerAmp,powerAmpStart,11>>(s.spatial);
         case BuiltInType::timber: return std::make_unique<Timber>(s.spatial);
         case BuiltInType::ember: return std::make_unique<Ember>(s.spatial);
         case BuiltInType::sculpt: return std::make_unique<Sculpt>(s.spatial);

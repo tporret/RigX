@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include "ForgeNotice.h"
 #include "../core/GraphEngine.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -11,6 +12,10 @@ public:
     explicit SignalChainView(rigx::GraphEngine&);
     void paint(juce::Graphics&) override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress&) override;
+    void focusGained(FocusChangeType) override;
+    void focusLost(FocusChangeType) override { repaint(); }
+    void describeSlot();
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
@@ -21,8 +26,10 @@ public:
     void itemDragExit(const SourceDetails&) override;
     void itemDropped(const SourceDetails&) override;
     juce::String getTooltip() override;
+    std::function<void()> searchLibrary;
     std::function<void(std::size_t)> select, bypass;
     std::function<void(int, std::size_t)> drop;
+    std::vector<ui::ChainCheck> checks;
     std::size_t selected = 0;
     juce::String title(std::size_t) const;
     void highlight(std::size_t);

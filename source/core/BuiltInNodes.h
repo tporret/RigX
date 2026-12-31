@@ -11,7 +11,7 @@ namespace rigx
 {
 enum class BuiltInType { empty, gate, dualIR, splitter, mixer, nam, aidax, hosted,
                          squeeze, lift, verdant, riot, velvet, contour, yellowDrive, chainsaw,
-                         blueChorus, dimension, jetFlange, warmPhase, bucketDelay, looper, ambientFdnVerb, microPitchDelay, crystalsReverseDelay, ceiling, flux, nebula, transpose, ethereal, silence, namPedal, irReverb, patina, fracture, bigSqueeze, twin, sculpt, ember, timber };
+                         blueChorus, dimension, jetFlange, warmPhase, bucketDelay, looper, ambientFdnVerb, microPitchDelay, crystalsReverseDelay, ceiling, flux, nebula, transpose, ethereal, silence, namPedal, irReverb, patina, fracture, bigSqueeze, twin, sculpt, ember, timber, powerAmp };
 enum class SplitMode { simple, crossover, leftRight };
 
 struct GateSettings

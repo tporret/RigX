@@ -1,8 +1,8 @@
 """Run python tests/check_factory.py [release.zip] to check the development collection."""
 from pathlib import Path
+import argparse
 import hashlib
 import json
-import sys
 import zipfile
 
 factory = Path(__file__).resolve().parents[1] / "assets/starter_pack/Factory"
@@ -22,6 +22,24 @@ def check(name, data):
     return models
 
 rigs = sorted(factory.glob("*.rigx"))
+manifest = factory / "Factory.rigassets"
+catalog = json.loads(manifest.read_bytes())
+entries = catalog["assets"]
+paths = {entry["path"]: entry for entry in entries}
+expected = {rig.name for rig in rigs} | {"NAM/" + name for name in amalgam}
+if (catalog.get("version") != 1 or len(entries) != len(paths) or set(paths) != expected
+        or len({row["id"].casefold() for row in entries}) != len(entries)):
+    raise ValueError("Factory manifest has missing, duplicated or unrecognized entries")
+for rig in rigs:
+    row = paths[rig.name]
+    fingerprint = hashlib.sha256(rig.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    if (row["kind"], row["distribution"], row["sha256"]) != ("rig", "included", fingerprint):
+        raise ValueError(f"Stale or invalid manifest entry for {rig.name}")
+for name, digest in amalgam.items():
+    row = paths["NAM/" + name]
+    if (row["creator"] != "Amalgam Audio" or not row["source"].startswith("https://www.tone3000.com/tones/")
+            or row["kind"] != "nam" or row["distribution"] != "local-only" or row["sha256"] != digest):
+        raise ValueError(f"Capture metadata or distribution status mismatch for {name}")
 used = {uri for rig in rigs for uri in check(rig.name, rig.read_bytes())}
 if used != {"factory://" + f for f in amalgam}:
     raise ValueError("The factory set does not cover the selected models")
@@ -32,13 +50,18 @@ for name, digest in amalgam.items():
     elif hashlib.sha256(model.read_bytes()).hexdigest() != digest:
         raise ValueError(f"Model differs from the approved local selection: {name}")
 print(f"{len(rigs)} rigs reference {len(used)} Amalgam Audio models")
-for archive in sys.argv[1:]:
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("archives", nargs="*")
+parser.add_argument("--legacy", action="store_true", help="Allow pre-catalog preview ZIPs without a manifest")
+args = parser.parse_args()
+for archive in args.archives:
     with zipfile.ZipFile(archive) as z:
         for entry in z.infolist():
-            if entry.filename.lower().endswith((".nam", ".wav", ".aidax")):
+            path = "/" + entry.filename.replace(chr(92), "/").lower()
+            if not entry.is_dir() and (path.endswith((".nam", ".wav", ".aidax")) or "/factory/nam/" in path):
                 raise ValueError(f"Uncleared asset in {archive}: {entry.filename}")
         for folder in ("Standalone/assets/", "VST3/RigX.vst3/Contents/Resources/assets/"):
-            for rig in rigs:
+            for rig in rigs + ([] if args.legacy else [manifest]):
                 suffix = folder + "starter_pack/Factory/" + rig.name
                 matches = [n for n in z.namelist() if n == suffix or n.endswith("/" + suffix)]
                 if len(matches) != 1 or z.read(matches[0]).replace(b"\r\n", b"\n") != rig.read_bytes().replace(b"\r\n", b"\n"):

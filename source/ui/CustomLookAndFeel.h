@@ -13,6 +13,12 @@ inline const juce::Colour base(0xff101216), panel(0xff181c23), raised(0xff202630
 
 namespace ui
 {
+// Workstation surfaces are independent of the pedal and amplifier finishes.
+namespace studio
+{
+inline const juce::Colour deck(0xff17191c), bevel(0xff393d42), well(0xff101214),
+    champagne(0xffe5c38b), label(0xffb5bcc4), rail(0xff202327);
+}
 inline juce::Colour finish(const juce::String& name, const juce::String& theme, juce::Colour paint)
 {
     if (! paint.isTransparent()) return paint;
@@ -22,10 +28,10 @@ inline juce::Colour finish(const juce::String& name, const juce::String& theme, 
     return juce::Colour::fromHSV(float(unsigned(name.hashCode()) % 360u) / 360.f, 0.54f, 0.78f, 1.f);
 }
 inline constexpr float radius = 4, cardRadius = 6;
-inline constexpr int toolbar = 48, strip = 40, margin = 14;
+inline constexpr int toolbar = 54, strip = 44, margin = 14;
 
 // Button variants, drawn by CustomLookAndFeel.
-enum class Look { solid, ghost, toggle, power, node };
+enum class Look { solid, ghost, toggle, power, node, workspace };
 void setLook(juce::Button&, Look);
 
 // Inter when installed, otherwise the platform's UI sans-serif.

@@ -42,7 +42,7 @@ RigXAudioProcessor::RigXAudioProcessor()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true))
 {
-    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,72}, {72,97}, {97,rigx::bigSqueezeStart}, {rigx::bigSqueezeStart,rigx::squeezeExtras}, {rigx::squeezeExtras,rigx::twinStart}, {rigx::twinStart,rigx::sculptStart}, {rigx::sculptStart,rigx::emberStart}, {rigx::emberStart,rigx::hushStart}, {rigx::hushStart,rigx::undertowStart}, {rigx::undertowStart,rigx::timberStart}, {rigx::timberStart,rigx::spatialCount}})
+    for(auto range : {std::pair<size_t,size_t>{0,28}, {28,55}, {55,59}, {59,66}, {66,72}, {72,97}, {97,rigx::bigSqueezeStart}, {rigx::bigSqueezeStart,rigx::squeezeExtras}, {rigx::squeezeExtras,rigx::twinStart}, {rigx::twinStart,rigx::sculptStart}, {rigx::sculptStart,rigx::emberStart}, {rigx::emberStart,rigx::hushStart}, {rigx::hushStart,rigx::undertowStart}, {rigx::undertowStart,rigx::timberStart}, {rigx::timberStart,rigx::powerAmpStart}, {rigx::powerAmpStart,rigx::spatialCount}})
     for(size_t s=0;s<rigx::GraphEngine::slotCount;++s)
         for(size_t i=range.first;i<range.second;++i)
         {

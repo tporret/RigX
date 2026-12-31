@@ -55,6 +55,17 @@ private:
     {
         std::function<void(int)> adjust;
         int preferred = -1, startHeight = 0, startY = 0;
+        void focusGained(FocusChangeType) override { repaint(); }
+        void focusLost(FocusChangeType) override { repaint(); }
+        bool keyPressed(const juce::KeyPress& key) override
+        {
+            if (key==juce::KeyPress::homeKey) adjust(-1);
+            else if (key==juce::KeyPress::upKey || key==juce::KeyPress::downKey)
+                adjust(std::max(0,getParentComponent()->getHeight()-32-getBottom()+
+                                (key==juce::KeyPress::upKey?24:-24)));
+            else return false;
+            return true;
+        }
         void mouseDown(const juce::MouseEvent&) override;
         void mouseDrag(const juce::MouseEvent&) override;
         void mouseDoubleClick(const juce::MouseEvent&) override;
@@ -73,11 +84,23 @@ private:
     juce::TextButton tunerTab{"Tuner"};
     juce::TextButton masterLimit{"Master limit off"};
     juce::TextButton rigTab{"Rig"},jamTab{"Jam"};
-    juce::ComboBox presets;
+    struct PresetSelector final : juce::ComboBox
+    {
+        std::function<void()> browseRigs;
+        void showPopup() override
+        {
+            hidePopup();
+            if (isEnabled() && browseRigs) browseRigs();
+        }
+    } presets;
+    std::unique_ptr<class RigBrowser> rigBrowser;
     juce::TextButton newRig { "+ New" };
     juce::TextButton load { "Load" }, save { "Save" }, undo { "Undo" }, redo { "Redo" },
                      ab { "Snap A" }, browse { "Library" };
-    juce::Label status;
+    juce::Label status, chainNotice;
+    juce::TextButton showCheck{"Show slot"},nextCheck{"Next"};
+    size_t checkIndex=0;
+    void refreshChecks(bool advance=false);
     std::unique_ptr<juce::FileChooser> picker;
     std::vector<juce::var> past, future;
     struct MidiLayer final : juce::Component
@@ -98,6 +121,11 @@ private:
     void midiTick();
     std::array<bool, rigx::GraphEngine::slotCount> pending {};
     StereoMeters meters;
+    juce::TextButton settingsButton{"Settings"};
+    std::unique_ptr<class StudioSettings> settingsPanel;
+    bool setupChecked=false;
+    void updateSettings();
+    void changeInput(int mode);
     int late = 0;
     bool busy = false;
     juce::TooltipWindow tips { this, 700 };
