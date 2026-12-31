@@ -137,6 +137,16 @@ void IRLoaderNode::prepare(double rate, int size)
     postLP.prepare(rate, controls.postLP);
 }
 
+void IRLoaderNode::resetTail() noexcept
+{
+    // A bypass pauses rendering. Discard pending reflections before the next
+    // enabled block, without changing IR offsets, filter settings or polarity.
+    for (auto& engine : ir)
+        engine.reset();
+    for (auto* filter : { &preHP, &preLP, &postHP, &postLP })
+        filter->state[0] = filter->state[1] = 0.f;
+}
+
 void IRLoaderNode::process(juce::AudioBuffer<float>& audio) noexcept
 {
     cabinetMix.setTargetValue(controls.captureIncludesCab ? 0.0f : 1.0f);
@@ -171,6 +181,9 @@ void IRLoaderNode::process(juce::AudioBuffer<float>& audio) noexcept
             for (int ch = 0; ch < 2; ++ch)
                 audio.setSample(ch, i, std::lerp(dry.getSample(ch, i), audio.getSample(ch, i), wet));
         }
+    // The fully dry early return above keeps this a one-time reset.
+    if (!cabinetMix.isSmoothing() && cabinetMix.getCurrentValue() == 0.f)
+        resetTail();
 }
 
 juce::Result IRReverbNode::load(const juce::File& file)

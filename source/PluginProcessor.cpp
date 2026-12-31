@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "core/FiniteAudio.h"
 #include "core/RigSerializer.h"
 #include "ui/MainComponent.h"
 
@@ -93,6 +94,7 @@ void RigXAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const auto n = buffer.getNumSamples();
     if (n == 0)
         return;
+    rigx::silenceNonFinite(buffer); // Protect input meters and tuner before channel selection.
     for (int ch=0; ch<2; ++ch) peaks[size_t(ch+0)].push(buffer.getMagnitude(ch,0,n));
     const int mode = graph.inputMode.load();
     if (mode == 1 || mode == 2)

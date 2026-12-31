@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(RigX VERSION 0.9.5 LANGUAGES CXX)
+project(RigX VERSION 0.9.8 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,7 +28,7 @@ else()
     endif()
 endif()
 
-set_source_files_properties(source/core/ClapHost.cpp PROPERTIES COMPILE_DEFINITIONS RIGX_VERSION_STRING="${PROJECT_VERSION}")
+set_source_files_properties(source/core/ClapHost.cpp source/ui/MainComponent.cpp tests/GraphEngineTests.cpp PROPERTIES COMPILE_DEFINITIONS RIGX_VERSION_STRING="${PROJECT_VERSION}")
 
 include(FetchContent)
 FetchContent_Declare(namcore
@@ -151,12 +151,22 @@ if (RIGX_BUILD_TESTS)
     add_test(NAME RigXSilenceRouting COMMAND RigXTests --silence)
     add_test(NAME RigXEtherealDSP COMMAND RigXSpectralTests ethereal)
     add_test(NAME RigXPedalTools COMMAND RigXTests --pedal-tools)
+    add_executable(RigXDspBench tests/DspBench.cpp)
+    target_link_libraries(RigXDspBench PRIVATE RigXSpatial)
+    add_test(NAME RigXDspMeasurements COMMAND RigXDspBench "${CMAKE_CURRENT_BINARY_DIR}/dsp-$<CONFIG>.csv")
+    add_executable(RigXForgeBench tests/ForgeBench.cpp)
+    add_test(NAME RigXForgeResponse COMMAND RigXForgeBench "${CMAKE_CURRENT_BINARY_DIR}/forge-$<CONFIG>.csv")
     add_executable(RigXPowerTests tests/PowerAmpTests.cpp)
     add_test(NAME RigXPowerCore COMMAND RigXPowerTests)
     set(RIGX_POWER_FIXTURE "" CACHE FILEPATH "Optional calibrated power-stage waveform fixture")
     if(RIGX_POWER_FIXTURE)
         add_test(NAME RigXPowerReference COMMAND RigXPowerTests "${RIGX_POWER_FIXTURE}")
     endif()
+    add_test(NAME RigXPhase COMMAND RigXTests --phase "${CMAKE_CURRENT_BINARY_DIR}/phase-$<CONFIG>.csv")
+    add_test(NAME RigXGainIntegrity COMMAND RigXTests --gain-integrity)
+    add_test(NAME RigXAutomation COMMAND RigXTests --automation "${CMAKE_CURRENT_BINARY_DIR}/automation-$<CONFIG>.csv")
+    add_test(NAME RigXAliasing COMMAND RigXTests --aliasing "${CMAKE_CURRENT_BINARY_DIR}/aliasing-$<CONFIG>.csv")
+    add_test(NAME RigXRealtime COMMAND RigXTests --realtime)
     add_test(NAME RigXPowerGraph COMMAND RigXTests --power-amp)
     add_test(NAME RigXTimber COMMAND RigXTests --timber)
     add_test(NAME RigXUndertow COMMAND RigXTests --undertow)
@@ -204,6 +214,11 @@ if (RIGX_BUILD_TESTS)
         tests/MidiTests.cpp
         tests/FactoryTests.cpp
         tests/LooperTests.cpp
+        tests/RealtimeTests.cpp
+        tests/AliasingTests.cpp
+        tests/AutomationTests.cpp
+        tests/GainTests.cpp
+        tests/PhaseTests.cpp
         tests/JamTests.cpp
         tests/PersistenceTests.cpp
         source/PluginProcessor.cpp

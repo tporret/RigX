@@ -1,0 +1,7 @@
+FORGE batch test
+V1 in 0 10
+R1 in out 1k
+R2 out 0 1k
+.tran 0 1m 0 1u
+.meas tran divider AVG V(out) from 0 to 1m
+.end
