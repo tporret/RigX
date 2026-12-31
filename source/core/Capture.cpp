@@ -274,6 +274,17 @@ std::unique_ptr<Capture> loadCapture(const std::filesystem::path& file, bool isN
     }
     else
         capture = std::make_unique<AidaCapture>(data, rate);
+    const auto meta=data.find("metadata");
+    for(const Json* obj : {meta!=data.end() && meta->is_object() ? &*meta : &data, &data}) {
+        for(auto key : {"gear_type","gearType","capture_type"}) {
+            const auto field=obj->find(key);
+            if(field!=obj->end() && field->is_string() && !field->get_ref<const std::string&>().empty()) {
+                capture->gearType=field->get<std::string>();
+                break;
+            }
+        }
+        if(!capture->gearType.empty()) break;
+    }
     capture->sampleRate = rate;
     capture->blockSize = size;
     std::vector<float> input(size), output(size);

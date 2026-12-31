@@ -258,8 +258,21 @@ inline constexpr SpatialControl spatialControls[]{
     {BuiltInType::timber,"timber","mic","Mic Blend","%",0,100,55},
     {BuiltInType::timber,"timber","distance","Distance","%",0,100,28},
     {BuiltInType::timber,"timber","width","Width","%",0,100,40},
+    {BuiltInType::powerAmp,"powerAmp","tube","Tube"," ",0,3,1,"EL34|6L6|EL84|KT88"},
+    {BuiltInType::powerAmp,"powerAmp","wiring","Wiring"," ",0,1,0,"Pentode|Triode"},
+    {BuiltInType::powerAmp,"powerAmp","split","Inverter"," ",0,1,0,"Long-tailed pair|Cathodyne"},
+    {BuiltInType::powerAmp,"powerAmp","drive","Drive","dB",-12,30,6},
+    {BuiltInType::powerAmp,"powerAmp","bias","Bias","%",0,100,50},
+    {BuiltInType::powerAmp,"powerAmp","sag","Sag","%",0,100,35},
+    {BuiltInType::powerAmp,"powerAmp","nfb","NFB","%",0,100,45},
+    {BuiltInType::powerAmp,"powerAmp","presence","Presence","%",0,100,40},
+    {BuiltInType::powerAmp,"powerAmp","depth","Depth","%",0,100,35},
+    {BuiltInType::powerAmp,"powerAmp","load","Load"," ",0,1,0,"Reactive|Flat"},
+    {BuiltInType::powerAmp,"powerAmp","output","Output","dB",-24,12,-3},
 };
-inline constexpr size_t timberStart=std::size(spatialControls)-9;
+inline constexpr size_t powerAmpStart=std::size(spatialControls)-11;
+inline constexpr size_t timberStart=powerAmpStart-9;
+static_assert(spatialControls[timberStart].type==BuiltInType::timber);
 inline constexpr size_t undertowStart=timberStart-36;
 static_assert(spatialControls[undertowStart].type==BuiltInType::ambientFdnVerb);
 inline constexpr size_t duckIndex(BuiltInType type) {
@@ -282,7 +295,7 @@ inline constexpr size_t squeezeExtras=bigSqueezeStart+19;
 inline constexpr size_t squeezeDelta=squeezeExtras+12;
 static_assert(spatialControls[squeezeDelta].type==BuiltInType::bigSqueeze);
 inline bool isSpatial(BuiltInType type) {
-    return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture || type==BuiltInType::bigSqueeze || type==BuiltInType::twin || type==BuiltInType::sculpt || type==BuiltInType::ember || type==BuiltInType::timber;
+    return (type>=BuiltInType::ambientFdnVerb && type<=BuiltInType::silence) || type==BuiltInType::patina || type==BuiltInType::fracture || type==BuiltInType::bigSqueeze || type==BuiltInType::twin || type==BuiltInType::sculpt || type==BuiltInType::ember || type==BuiltInType::timber || type==BuiltInType::powerAmp;
 }
 struct SpatialState {
     // Latency is fixed at node construction. Only the message thread changes quality.

@@ -41,7 +41,8 @@ inline constexpr NativeEffect nativeEffects[] {
     { BuiltInType::twin, "TWIN", "Mod", 0xff137c72 },
     { BuiltInType::sculpt, "SCULPT", "EQ", 0xff326c95 },
     { BuiltInType::ember, "EMBER", "Drive", 0xffc95428 },
-    { BuiltInType::timber, "TIMBER", "EQ", 0xffb67938 }
+    { BuiltInType::timber, "TIMBER", "EQ", 0xffb67938 },
+    { BuiltInType::powerAmp, "FORGE", "Amp", 0xffd58344 }
 };
 // Graph-owned singleton, separate from the per-slot effect factory.
 inline constexpr NativeEffect looperInfo { BuiltInType::looper, "Pre-Amp Looper", "Utility", 0xff28887d };

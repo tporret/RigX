@@ -12,6 +12,10 @@ constexpr int edge = 34, cardHeight = 84, footer = 25, grid = 24;
 
 SignalChainView::SignalChainView(rigx::GraphEngine& g) : graph(g)
 {
+    setName("Signal chain");
+    setWantsKeyboardFocus(true);
+    setHelpText("Left and right move between slots. Home and End jump to the first and last. "
+                "Enter searches the Library for an empty slot. B toggles bypass.");
     for (std::size_t i = 0; i < buttons.size(); ++i)
     {
         const auto id = RoutingPlan::split + i;
@@ -25,9 +29,54 @@ SignalChainView::SignalChainView(rigx::GraphEngine& g) : graph(g)
     }
 }
 
+void SignalChainView::describeSlot()
+{
+    const auto* slot=graph.getSlot(selected);
+    if (!slot) { setTitle("Signal chain, "+title(selected)); return; }
+    auto label="Signal chain, slot "+juce::String(int(selected+1))+" of "+juce::String(int(graph.routing().count));
+    label+=slot->occupied ? ", "+title(selected)+(slot->bypassed?", bypassed":", active") : ", empty";
+    for (auto& check:checks) if (check.slot==selected) label+=", "+check.message;
+    setTitle(label);
+}
+
+void SignalChainView::focusGained(FocusChangeType)
+{
+    describeSlot();
+    if (auto* view=findParentComponentOfClass<juce::Viewport>()) reveal(*view,selected);
+    repaint();
+}
+
+bool SignalChainView::keyPressed(const juce::KeyPress& key)
+{
+    if (!isEnabled() || key.getModifiers().isAnyModifierKeyDown() ||
+        (hasKeyboardFocus(true) && !hasKeyboardFocus(false))) return false;
+    const auto count=graph.routing().count;
+    if (!count || !select) return false;
+    auto i=std::min(selected,count-1);
+    if (key==juce::KeyPress::homeKey) i=0;
+    else if (key==juce::KeyPress::endKey) i=count-1;
+    else if (key==juce::KeyPress::leftKey) i=i==0?0:i-1;
+    else if (key==juce::KeyPress::rightKey) i=std::min(i+1,count-1);
+    else if (selected<count && key==juce::KeyPress::returnKey && !graph.getSlot(selected)->occupied && searchLibrary)
+    {
+        searchLibrary();
+        return true;
+    }
+    else if (selected<count && key.getKeyCode()=='B' && graph.getSlot(selected)->occupied && bypass)
+    {
+        bypass(selected);
+        describeSlot();
+        return true;
+    }
+    else return false;
+    select(i);
+    return true;
+}
+
 void SignalChainView::highlight(std::size_t i)
 {
     selected = i;
+    describeSlot();
     for (std::size_t j = 0; j < buttons.size(); ++j)
         buttons[j].setToggleState(i == RoutingPlan::split + j, juce::dontSendNotification);
     refresh();
@@ -172,6 +221,7 @@ void SignalChainView::paint(juce::Graphics& g)
         for (int x = clip.getX() / grid * grid + grid / 2; x < clip.getRight(); x += grid)
             g.fillRect(x, y, 1, 1);
 
+    const ui::SignalRoutes routes(plan);
     std::vector<juce::Path> wires;
     wires.reserve(plan.edges.size());
     for (const auto& e : plan.edges)
@@ -190,10 +240,24 @@ void SignalChainView::paint(juce::Graphics& g)
             }
         wire = wire.createPathWithRoundedCorners(10);
         const auto colour = tint(fork ? e.to : e.from);
-        g.setColour(colour.withAlpha(0.1f));
+        const bool traced=routes.through(e,selected);
+        g.setColour(colour.withAlpha(traced?.16f:.045f));
         g.strokePath(wire, juce::PathStrokeType(6));
-        g.setColour(colour.withAlpha(0.85f));
+        g.setColour(colour.withAlpha(traced?.96f:.42f));
         g.strokePath(wire, juce::PathStrokeType(1.75f));
+        // Show direction on the horizontal run, clear of the branch elbows.
+        if (traced)
+        {
+            const float left=fork ? a.x+10.f : float(cards[e.from].getRight());
+            const float right=!fork && a.y!=b.y ? b.x-10.f : float(cards[e.to].getX());
+            if (right-left>=11.f)
+            {
+                const float x=(left+right)*.5f, y=fork?b.y:a.y;
+                juce::Path arrow;
+                arrow.addTriangle(x-2.5f,y-3.5f,x+3.f,y,x-2.5f,y+3.5f);
+                g.fillPath(arrow);
+            }
+        }
         wires.push_back(std::move(wire));
     }
     if (sweep < 1)
@@ -277,8 +341,14 @@ void SignalChainView::paint(juce::Graphics& g)
             g.drawText(number, top, juce::Justification::centredLeft, false);
             g.setFont(ui::caps(8.5f));
             g.setColour(faint.interpolatedWith(muted, a.power));
-            if (name.isNotEmpty())
-                g.drawText(ui::categories[ui::group(graph, i)].code, top, juce::Justification::centredRight, false);
+            auto warning=std::find_if(checks.begin(),checks.end(),[i](const auto& check){ return check.slot==i; });
+            if (warning!=checks.end())
+            {
+                g.setColour(warning->missing ? alert : gold);
+                g.drawText(warning->missing ? "MISSING" : "! CHECK",top,juce::Justification::centredRight,false);
+            }
+            else if (name.isNotEmpty())
+                g.drawText(slot.type==rigx::BuiltInType::powerAmp ? "PWR" : ui::categories[ui::group(graph, i)].code, top, juce::Justification::centredRight, false);
 
             g.setColour(rule.withAlpha(0.6f));
             g.fillRect(foot.getX(), foot.getY(), foot.getWidth(), 1);
@@ -296,7 +366,7 @@ void SignalChainView::paint(juce::Graphics& g)
         else
         {
             // The wire stays faintly visible: an empty slot passes signal straight through.
-            g.setColour(base.withAlpha(0.8f));
+            g.setColour(ui::studio::deck.withAlpha(0.9f));
             g.fillRoundedRectangle(r, ui::cardRadius);
             const auto ink = aim ? colour : over ? muted : faint.interpolatedWith(colour, a.focus);
             juce::Path outline, dashed;
@@ -308,7 +378,7 @@ void SignalChainView::paint(juce::Graphics& g)
             g.setFont(lane);
             g.setColour(colour.withAlpha(0.55f));
             g.drawText(number, top, juce::Justification::centredLeft, false);
-            const auto plus = juce::Rectangle<float>(18, 18).withCentre(r.getCentre());
+            const auto plus = juce::Rectangle<float>(22, 22).withCentre(r.getCentre());
             g.setColour(base);
             g.fillEllipse(plus);
             g.setColour(ink);
@@ -316,13 +386,22 @@ void SignalChainView::paint(juce::Graphics& g)
             g.fillRect(plus.getCentreX() - 4, plus.getCentreY() - 0.5f, 8.f, 1.f);
             g.fillRect(plus.getCentreX() - 0.5f, plus.getCentreY() - 4, 1.f, 8.f);
             g.setFont(ui::caps(8.5f));
-            g.setColour(aim ? colour : faint);
-            g.drawText(aim ? "DROP" : "EMPTY", foot, juce::Justification::centred, false);
+            g.setColour(aim || a.focus > .5f ? colour : muted);
+            g.drawText(aim ? "DROP" : over ? "SELECT" : "EMPTY", foot, juce::Justification::centred, false);
         }
         if (aim)
         {
             g.setColour(colour.withAlpha(0.14f));
             g.fillRoundedRectangle(r, ui::cardRadius);
+        }
+        if (aim && slot.occupied && !ghost)
+        {
+            auto badge=foot.toFloat().reduced(0,3);
+            g.setColour(ui::studio::well);
+            g.fillRoundedRectangle(badge,3);
+            g.setColour(gold);
+            g.setFont(ui::caps(9));
+            g.drawText(lifted>=0?"SWAP":"LOAD",badge,juce::Justification::centred,false);
         }
         if (a.pulse > 0)
         {
@@ -330,6 +409,11 @@ void SignalChainView::paint(juce::Graphics& g)
             g.fillRoundedRectangle(r, ui::cardRadius);
             g.setColour(colour.withAlpha(0.7f * a.pulse));
             g.drawRoundedRectangle(r.expanded(5 * (1 - a.pulse)), ui::cardRadius + 5 * (1 - a.pulse), 1.5f);
+        }
+        if (selected==i && hasKeyboardFocus(false))
+        {
+            g.setColour(ui::studio::champagne);
+            g.drawRoundedRectangle(r.expanded(3),ui::cardRadius+3,1.8f);
         }
         if (ghost)
             g.endTransparencyLayer();
@@ -359,6 +443,12 @@ void SignalChainView::mouseDown(const juce::MouseEvent& e)
         return;
     const auto i = std::size_t(dragging);
     select(i);
+    if (!graph.getSlot(i)->occupied && e.getNumberOfClicks()==2 && searchLibrary)
+    {
+        dragging=-1;
+        searchLibrary();
+        return;
+    }
     // Empty slots have no power footer, so only loaded blocks toggle bypass.
     if (graph.getSlot(i)->occupied && e.y >= cards[i].getBottom() - footer)
     {
@@ -419,12 +509,14 @@ juce::String SignalChainView::getTooltip()
     const auto i = std::size_t(hover);
     const auto& slot = *graph.getSlot(i);
     if (! slot.occupied)
-        return "Empty slot: drop a block here, or select it and double-click a library block";
+        return "Double-click to search the Library or drop a block here.";
     if (title(i).isEmpty())
         return "This block was not restored with the session: remove it or load a block here";
     if (hoverFoot)
         return slot.bypassed ? "Enable " + title(i) : "Bypass " + title(i);
-    return title(i) + "  -  " + ui::categories[ui::group(graph, i)].name;
+    for (auto& check:checks)
+        if (check.slot==i) return title(i)+"  /  "+check.message;
+    return title(i) + "  -  " + (slot.type==rigx::BuiltInType::powerAmp ? "Power Amp" : ui::categories[ui::group(graph, i)].name);
 }
 
 bool SignalChainView::isInterestedInDragSource(const SourceDetails& d) { return d.description.isInt(); }

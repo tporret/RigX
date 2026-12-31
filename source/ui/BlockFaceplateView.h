@@ -14,6 +14,7 @@ public:
     void resized() override;
     void sync();
     void detach();
+    juce::TextButton findBlock { "Search library" };
     std::function<void()> beforeEdit, clearSlot, toggleBypass;
     std::function<void(juce::String)> error;
     std::function<void(size_t,rigx::BuiltInType,juce::File)> loadAsset;

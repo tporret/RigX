@@ -27,6 +27,7 @@ struct Slot
     juce::String pluginId;
     juce::File fileA, fileB;
     juce::var unavailable;
+    juce::String gearType; // Editor metadata, refreshed on capture load.
 };
 
 // One producer (audio thread), one reader (editor). The UI requests one

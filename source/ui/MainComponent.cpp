@@ -1,6 +1,13 @@
 #include "RigTemplates.h"
 #include "../core/RigAssets.h"
 #include "MainComponent.h"
+#include "ForgeNotice.h"
+#include "StudioSettings.h"
+#include "RigBrowser.h"
+#ifdef JucePlugin_Name
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+#endif
 
 using rigx::RigSerializer;
 using rigx::BuiltInType;
@@ -9,7 +16,7 @@ using namespace palette;
 
 namespace
 {
-constexpr int statusHeight = 24, libraryWidth = 256;
+constexpr int statusHeight = 32, libraryWidth = 256;
 }
 
 void RigXAudioProcessorEditor::PanelDivider::mouseDown(const juce::MouseEvent& e)
@@ -35,7 +42,7 @@ void RigXAudioProcessorEditor::PanelDivider::paint(juce::Graphics& g)
     g.fillAll(base);
     g.setColour(hot ? gold.withAlpha(.55f) : rule);
     g.drawHorizontalLine(getHeight()/2, 0.f, float(getWidth()));
-    g.setColour(hot ? gold : muted);
+    g.setColour(hot || hasKeyboardFocus(false) ? gold : muted);
     g.fillRoundedRectangle(getLocalBounds().withSizeKeepingCentre(46, 3).toFloat(), 1.5f);
 }
 
@@ -52,6 +59,8 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
         addAndMakeVisible(c);
     addAndMakeVisible(divider);
     divider.setName("Resize slot editor");
+    divider.setWantsKeyboardFocus(true);
+    divider.setHelpText("Up and Down adjust the panel height. Home restores the automatic height.");
     divider.setMouseCursor(juce::MouseCursor::UpDownResizeCursor);
     divider.setTooltip("Drag to resize the signal chain and slot editor. Double-click to reset.");
     divider.adjust = [this](int height)
@@ -94,9 +103,20 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
         graph.setMasterEnabled(!graph.masterEnabled());
         message(graph.masterEnabled()?"Master Ceiling on   /   -1 dBTP   /   128 samples":"Master Ceiling off");
     };
-    rigTab.setConnectedEdges(juce::Button::ConnectedOnRight);
-    jamTab.setConnectedEdges(juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
-    tunerTab.setConnectedEdges(juce::Button::ConnectedOnLeft);
+    for (auto* tab : { &rigTab, &jamTab, &tunerTab })
+    {
+        ui::setLook(*tab, ui::Look::workspace);
+        tab->setColour(juce::TextButton::buttonOnColourId, ui::studio::champagne);
+    }
+    for (auto* button : { &newRig, &load, &save, &undo, &redo, &ab, &browse,
+                          &addSlot, &removeSlot, &learn, &omni, &globalMap, &inputMute, &masterLimit })
+        ui::setLook(*button, ui::Look::ghost);
+    presets.getProperties().set("studioPreset", true);
+    presets.setColour(juce::ComboBox::backgroundColourId, ui::studio::well);
+    presets.setColour(juce::ComboBox::textColourId, ui::studio::champagne);
+    presets.setTooltip("Choose a factory or personal rig");
+    undo.setTooltip("Undo the last rig edit");
+    redo.setTooltip("Redo the last undone rig edit");
     rigTab.setToggleState(true,juce::dontSendNotification);
     rigTab.onClick=[this] { showJam(false); };
     jamTab.onClick=[this] { showJam(true); };
@@ -136,7 +156,9 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
     sectionMenu.setName("Section");
     layoutMenu.setTitle("Routing template");
     sectionMenu.setTitle("Section");
-    presets.setTitle("Rig");
+    presets.setTitle("Browse rig presets");
+    presets.setHelpText("Open the preset browser to search factory, personal and favorite rigs.");
+    status.setTitle("Rig status");
     for (int id = RoutingPlan::serial; id <= RoutingPlan::nested; ++id)
         layoutMenu.addItem(RoutingPlan::name(id), id);
     layoutMenu.onChange = [this] { changeRouting(0); };
@@ -162,11 +184,25 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
     browse.setTooltip("Show or hide the library");
     addSlot.setTooltip("Add a slot to the selected section");
     removeSlot.setTooltip("Remove the last slot of the selected section");
+    addChildComponent(chainNotice);
+    addChildComponent(showCheck);
+    addChildComponent(nextCheck);
+    showCheck.setTooltip("Select the affected slot");
+    nextCheck.setTooltip("Review the next signal chain check");
+    showCheck.onClick=[this] {
+        if (busy) return;
+        refreshChecks();
+        if (checkIndex<chainView.checks.size()) select(chainView.checks[checkIndex].slot);
+    };
+    nextCheck.onClick=[this] {if (!busy) refreshChecks(true);};
+    chainNotice.setFont(ui::font(13));
+    chainNotice.setColour(juce::Label::textColourId, gold);
+    chainNotice.setColour(juce::Label::backgroundColourId, juce::Colour(0xff34291c));
     capacity.setFont(ui::caps(9.5f));
     capacity.setColour(juce::Label::textColourId, muted);
-    status.setFont(ui::font(12));
-    status.setColour(juce::Label::textColourId, muted);
-    message("Select a slot, then double-click a block. Choose Folder for captures or Scan FX for trusted plugins.");
+    status.setFont(ui::font(13));
+    status.setColour(juce::Label::textColourId, ui::studio::label);
+    message("Select a slot, then double-click a block in Library.");
     presets.setTextWhenNothingSelected("Current rig");
     library.status = drawer.error = [this](juce::String note) { message(note); };
     library.changed = [this]
@@ -174,6 +210,7 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
         presets.clear(juce::dontSendNotification);
         for (const auto& f : library.presets)
             presets.addItem(f.getFileNameWithoutExtension(), presets.getNumItems() + 1);
+        presets.setText(activeTitle,juce::dontSendNotification);
     };
     library.refresh();
     if (graph.pluginHost().notice.isNotEmpty()) message(graph.pluginHost().notice);
@@ -188,6 +225,19 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
                 finish(RigSerializer::restore(state,graph));
                 break;
             }
+    };
+    rigBrowser=std::make_unique<RigBrowser>(library);
+    addChildComponent(*rigBrowser);
+    presets.setScrollWheelEnabled(false);
+    presets.browseRigs=[this] {
+        if (!busy && !rigBrowser->isVisible()) rigBrowser->open(currentFile);
+    };
+    rigBrowser->dismiss=[this] {
+        rigBrowser->setVisible(false);
+        if (isShowing()) presets.grabKeyboardFocus();
+    };
+    rigBrowser->recall=[this](juce::File file) {
+        if (!busy) confirmReplace([this,file]{loadPreset(file);});
     };
     presets.onChange = [this]
     {
@@ -234,11 +284,21 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
             animator.animateComponent(&library, library.getBounds(), 1, 140, false, 1, 1);
         }
     };
+    chainView.searchLibrary = drawer.findBlock.onClick = [this]
+    {
+        if (!library.isVisible())
+        {
+            browse.setToggleState(true, juce::dontSendNotification);
+            browse.onClick();
+        }
+        library.focusSearch();
+    };
     chainView.select = [this](auto i) { select(i); };
     chainView.bypass = [this](auto i)
     {
         remember(RigSerializer::snapshot(graph));
         graph.setSlotBypassed(i, ! graph.getSlot(i)->bypassed);
+        refreshChecks();
         chainView.refresh();
     };
     drawer.loadAsset=[this](size_t i,BuiltInType type,juce::File file)
@@ -287,6 +347,36 @@ RigXAudioProcessorEditor::RigXAudioProcessorEditor(RigXAudioProcessor& p)
             finish(result);
         }
     };
+    addAndMakeVisible(settingsButton);
+    ui::setLook(settingsButton,ui::Look::ghost);
+    settingsPanel=std::make_unique<StudioSettings>();
+    auto& studio=*settingsPanel;
+    addChildComponent(studio);
+    settingsButton.onClick=[this] {
+        setupChecked=true;
+        updateSettings();
+        settingsPanel->open(false);
+        updateSettings();
+    };
+    studio.dismissed=[this] {
+#ifdef JucePlugin_Name
+        if (auto* holder=juce::StandalonePluginHolder::getInstance())
+            if (holder->settings != nullptr) holder->settings->setValue("rigxSetupSeen",true);
+#endif
+        settingsPanel->setVisible(false);
+        if (isShowing()) settingsButton.grabKeyboardFocus();
+    };
+    studio.devices.onClick=[] {
+#ifdef JucePlugin_Name
+        if (auto* holder=juce::StandalonePluginHolder::getInstance()) holder->showAudioSettingsDialog();
+#endif
+    };
+    studio.omni.onClick=[this]{omni.setToggleState(!omni.getToggleState(),juce::sendNotificationSync); updateSettings();};
+    studio.mapping.onClick=[this]{globalMap.setToggleState(!globalMap.getToggleState(),juce::sendNotificationSync); updateSettings();};
+    studio.input.onChange=[this]{changeInput(settingsPanel->input.getSelectedItemIndex());};
+    studio.folder.onClick=[this]{library.chooseFolder();};
+    studio.paths.onClick=[this]{library.pluginMenu(&settingsPanel->paths);};
+    studio.scan.onClick=[this]{library.scanChanges(); settingsPanel->scanStatus=status.getText(); settingsPanel->repaint();};
     setResizable(true, true);
     setResizeLimits(1000, 600, 2400, 1400);
     setSize(1280, 720);
@@ -316,6 +406,9 @@ void RigXAudioProcessorEditor::showJam(bool show,bool tune)
 {
     engine.tuner.open(tune);
     tunerTab.setToggleState(tune,juce::dontSendNotification);
+    chainNotice.setVisible(!tune && !show && !chainView.checks.empty());
+    showCheck.setVisible(chainNotice.isVisible());
+    nextCheck.setVisible(chainNotice.isVisible() && chainView.checks.size()>1);
     tuner.setVisible(tune);
     rigTab.setToggleState(!show && !tune,juce::dontSendNotification);
     jamTab.setToggleState(show,juce::dontSendNotification);
@@ -342,6 +435,7 @@ void RigXAudioProcessorEditor::showJam(bool show,bool tune)
 
 void RigXAudioProcessorEditor::message(juce::String note)
 {
+    status.setTooltip(note);
     status.setText(note.replaceCharacter('\n', ' '), juce::dontSendNotification);
 }
 
@@ -447,6 +541,7 @@ void RigXAudioProcessorEditor::finish(juce::Result result)
     for (const auto& s : plan.sections)
         sectionMenu.addItem(s.name + "  (" + juce::String(int(s.size)) + ")", sectionMenu.getNumItems() + 1);
     sectionMenu.setSelectedId(1, juce::dontSendNotification);
+    if (!busy && !jam.isVisible() && !tuner.isVisible()) refreshChecks();
     capacity.setText(juce::String(int(plan.count)) + " / 64 SLOTS", juce::dontSendNotification);
     resized();
     repaint();
@@ -491,6 +586,7 @@ juce::Result RigXAudioProcessorEditor::loadPreset(const juce::File& file)
     storeDocument(before);
     drawer.detach();
     auto data=juce::JSON::parse(file);
+    rigx::AssetCatalog(library.folder).resolveReferences(data,file);
     if(auto* o=data.getDynamicObject()) {
         if(globalMap.getToggleState()) o->setProperty("midi",graph.midiLearn.snapshot());
         if(!data.hasProperty("sideB")) o->setProperty("sideB",false);
@@ -506,6 +602,14 @@ juce::Result RigXAudioProcessorEditor::loadPreset(const juce::File& file)
     }
     finish(result);
     return result;
+}
+
+void RigXAudioProcessorEditor::changeInput(int mode)
+{
+    if (busy || mode<0 || mode>2 || graph.inputMode.load()==mode) return;
+    remember(RigSerializer::snapshot(graph));
+    graph.inputMode=mode;
+    message(rigx::templates::names[mode]);
 }
 
 void RigXAudioProcessorEditor::newRigMenu()
@@ -540,10 +644,7 @@ void RigXAudioProcessorEditor::newRigMenu()
             if (!safe || !id || !safe->newRig.isEnabled()) return;
             if (id >= 101)
             {
-                if (safe->graph.inputMode.load() == id-101) return;
-                safe->remember(RigSerializer::snapshot(safe->graph));
-                safe->graph.inputMode = id-101;
-                safe->message(t::names[id-101]);
+                safe->changeInput(id-101);
                 return;
             }
             if (id>50 || id==1+t::acoustic || id==1+t::timber) safe->pickPair(id>50 ? id-51 : id-1);
@@ -770,9 +871,89 @@ void RigXAudioProcessorEditor::insertItem(const PresetBrowser::Item& item, std::
     finish(result);
 }
 
+void RigXAudioProcessorEditor::updateSettings()
+{
+    auto& studio=*settingsPanel;
+#ifdef JucePlugin_Name
+    auto* holder=juce::StandalonePluginHolder::getInstance();
+    studio.standalone=holder!=nullptr;
+    if (!setupChecked && holder && isShowing() && !busy)
+    {
+        setupChecked=true;
+        if (holder->settings != nullptr && !holder->settings->getBoolValue("rigxSetupSeen"))
+            studio.open(true);
+    }
+#endif
+    if (!studio.isVisible()) return;
+    studio.devices.setEnabled(!busy);
+    studio.input.setEnabled(!busy);
+    studio.scan.setEnabled(!busy);
+    studio.paths.setEnabled(!busy);
+    studio.input.setSelectedItemIndex(graph.inputMode.load(),juce::dontSendNotification);
+    const float oldLeft=studio.left,oldRight=studio.right;
+    const bool wasMuted=studio.muted;
+    const auto oldDevice=studio.deviceName,oldRate=studio.rate,oldFolder=studio.location;
+    studio.left=meters.inputPeak(0);
+    studio.right=meters.inputPeak(1);
+    studio.muted=graph.midiLearn.muted.load();
+    studio.omni.setToggleState(omni.getToggleState(),juce::dontSendNotification);
+    studio.mapping.setToggleState(globalMap.getToggleState(),juce::dontSendNotification);
+    studio.location=library.folder==juce::File() ? "No folder selected" : library.folder.getFullPathName();
+    studio.deviceName="DAW audio";
+    double hz=engine.getSampleRate();
+    int samples=engine.getBlockSize();
+#ifdef JucePlugin_Name
+    if (holder)
+    {
+        studio.muted |= bool(holder->getMuteInputValue().getValue());
+        studio.deviceName="No device selected";
+        hz=0;
+        if (auto* device=holder->deviceManager.getCurrentAudioDevice())
+        {
+            studio.deviceName=device->getName();
+            hz=device->getCurrentSampleRate();
+            samples=device->getCurrentBufferSizeSamples();
+        }
+    }
+#endif
+    studio.rate=hz>0 ? juce::String(hz,0)+" Hz    /    "+juce::String(samples)+" samples" : juce::String("Audio inactive");
+    studio.refreshDisplay(oldLeft!=studio.left || oldRight!=studio.right || wasMuted!=studio.muted,
+                          oldRate!=studio.rate || oldDevice!=studio.deviceName,oldFolder!=studio.location);
+}
+
+void RigXAudioProcessorEditor::refreshChecks(bool advance)
+{
+    auto checks=ui::chainChecks(graph.routing(),graph.getSlots());
+    if (checks!=chainView.checks)
+    {
+        chainView.checks=std::move(checks);
+        chainView.describeSlot();
+        checkIndex=0;
+        chainView.repaint();
+    }
+    else if (!advance) return;
+    auto count=chainView.checks.size();
+    if (count && advance) checkIndex=(checkIndex+1)%count;
+    chainNotice.setVisible(count>0);
+    showCheck.setVisible(count>0);
+    nextCheck.setVisible(count>1);
+    if (count)
+    {
+        const auto& current=chainView.checks[checkIndex];
+        chainNotice.setText(current.message,juce::dontSendNotification);
+        chainNotice.setTooltip(current.message);
+        chainNotice.setColour(juce::Label::textColourId,current.missing?alert:gold);
+        showCheck.setButtonText("Show "+juce::String(int(current.slot+1)).paddedLeft('0',2));
+        nextCheck.setButtonText("Next "+juce::String(int(checkIndex+1))+"/"+juce::String(int(count)));
+    }
+    resized();
+}
+
 void RigXAudioProcessorEditor::timerCallback()
 {
     midiTick();
+    // Explicit edits refresh immediately. Poll for external changes at 4 Hz.
+    if (!busy && checkTicks%6==0 && !jam.isVisible() && !tuner.isVisible()) refreshChecks();
     if (!busy && ++checkTicks>=24)
     {
         checkTicks=0;
@@ -783,6 +964,7 @@ void RigXAudioProcessorEditor::timerCallback()
     masterLimit.setToggleState(graph.masterEnabled(),juce::dontSendNotification);
     masterLimit.setButtonText(graph.masterEnabled()?"Limit   GR "+juce::String(graph.masterReduction(),1)+" dB":juce::String("Master limit off"));
     meters.update(engine,late!=0);
+    updateSettings();
     chainView.refresh();
     if (busy)
     {
@@ -807,41 +989,53 @@ void RigXAudioProcessorEditor::timerCallback()
 
 void RigXAudioProcessorEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(base);
+    using namespace ui::studio;
+    g.fillAll(well);
     auto r = getLocalBounds();
     const auto top = r.removeFromTop(ui::toolbar), foot = r.removeFromBottom(statusHeight);
-    if (library.isVisible())
-        r.removeFromRight(libraryWidth);
+    if (library.isVisible()) r.removeFromRight(libraryWidth);
     const auto routing = r.removeFromTop(ui::strip);
-    g.setColour(panel);
+    g.setGradientFill(juce::ColourGradient(rail, 0, 0, deck, 0, float(ui::toolbar), false));
     g.fillRect(top);
-    g.fillRect(routing);
+    g.setColour(deck);
     g.fillRect(foot);
-    g.setColour(rule);
-    g.fillRect(0, top.getBottom() - 1, getWidth(), 1);
-    g.fillRect(routing.getX(), routing.getBottom() - 1, routing.getWidth(), 1);
+    g.setColour(bevel);
+    g.fillRect(0, top.getBottom()-1, getWidth(), 1);
     g.fillRect(0, foot.getY(), getWidth(), 1);
-
-    const auto mark = juce::Rectangle<float>(float(ui::margin), 13, 22, 22);
+    g.fillRect(rigTab.getX()-6, 13, 1, ui::toolbar-26);
+    g.fillRect(inputMute.getX()-5, foot.getY()+6, 1, statusHeight-12);
+    if (rigTab.getToggleState())
+    {
+        g.setColour(deck);
+        g.fillRect(routing);
+        g.setColour(bevel);
+        g.fillRect(0, routing.getBottom()-1, routing.getWidth(), 1);
+        g.setColour(label);
+        g.setFont(ui::caps(10.5f));
+        g.drawText("SIGNAL CHAIN", routing.withTrimmedLeft(ui::margin), juce::Justification::centredLeft);
+    }
+    const auto recess = meters.getBounds().expanded(5, 0).toFloat();
+    g.setColour(well);
+    g.fillRoundedRectangle(recess, 5);
+    g.setColour(bevel);
+    g.drawRoundedRectangle(recess, 5, 1);
+    const auto mark = juce::Rectangle<float>(float(ui::margin), 16, 22, 22);
     const auto arms = mark.reduced(6.5f);
     juce::Path cross;
     cross.startNewSubPath(arms.getTopLeft());
     cross.lineTo(arms.getBottomRight());
     cross.startNewSubPath(arms.getTopRight());
     cross.lineTo(arms.getBottomLeft());
-    g.setColour(gold);
+    g.setColour(champagne);
     g.fillRoundedRectangle(mark, 5);
     g.setColour(base);
     g.strokePath(cross, juce::PathStrokeType(2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     juce::AttributedString brand;
     brand.setJustification(juce::Justification::centredLeft);
     brand.append("RIG", ui::font(17, true, 0.12f), text);
-    brand.append("X", ui::font(17, true, 0.12f), gold);
+    brand.append("X", ui::font(17, true, 0.12f), champagne);
     brand.draw(g, juce::Rectangle<float>(46, 0, 64, float(ui::toolbar)));
 
-    g.setColour(muted);
-    g.setFont(ui::caps(10));
-    g.drawText("SIGNAL CHAIN", routing.withTrimmedLeft(ui::margin), juce::Justification::centredLeft, false);
     g.setColour(busy ? gold : live);
     g.fillEllipse(juce::Rectangle<float>(6, 6).withCentre({ float(ui::margin) + 3, float(foot.getCentreY()) + 0.5f }));
 
@@ -859,39 +1053,65 @@ void RigXAudioProcessorEditor::resized()
             c->setBounds(row.removeFromLeft(width).withTrimmedLeft(n++ ? -1 : 0));
         row.removeFromLeft(8);
     };
+    const bool compact = getWidth() < 1180;
     bar.removeFromLeft(94);
-    rigTab.setBounds(bar.removeFromLeft(40));
-    jamTab.setBounds(bar.removeFromLeft(40));
-    place(bar,{&tunerTab},60);
-    presets.setBounds(bar.removeFromLeft(juce::jlimit(78, 280, getWidth() - 1100)));
+    auto tabs = bar.expanded(0, 6);
+    rigTab.setBounds(tabs.removeFromLeft(compact ? 46 : 56));
+    jamTab.setBounds(tabs.removeFromLeft(compact ? 46 : 56));
+    tunerTab.setBounds(tabs.removeFromLeft(compact ? 62 : 74));
+    bar.setLeft(tunerTab.getRight() + 12);
+
+    // Reserve a readable preset field and let the meters stack at laptop widths.
+    const int fileWidth = compact ? 49 : 60, historyWidth = compact ? 45 : 54;
+    const int actions = fileWidth*3 + historyWidth*2 + 76 + 4*8;
+    const int flexible = bar.getWidth() - actions - 10;
+    const int field = juce::jlimit(180, 420, flexible * 45 / 100);
+    presets.setBounds(bar.removeFromLeft(field));
     bar.removeFromLeft(8);
-    place(bar, { &newRig, &load, &save }, 54);
-    place(bar, { &undo, &redo }, 54);
-    place(bar, { &ab }, 72);
-    browse.setBounds(bar.removeFromRight(84));
-    bar.removeFromRight(ui::margin);
-    meters.setBounds(bar.removeFromRight(580).withY(1).withHeight(ui::toolbar-2));
+    place(bar, { &newRig, &load, &save }, fileWidth);
+    place(bar, { &undo, &redo }, historyWidth);
+    place(bar, { &ab }, 76);
+    meters.setBounds(bar.withTrimmedLeft(10).withY(4).withHeight(46));
 
     auto footer=r.removeFromBottom(statusHeight).withTrimmedLeft(ui::margin + 10).withTrimmedRight(ui::margin);
     masterLimit.setBounds(footer.removeFromRight(154).reduced(0,2));
     midiLayer.setBounds(getLocalBounds());
     inputMute.setBounds(footer.removeFromRight(96).reduced(2,2));
+    footer.removeFromRight(10);
     globalMap.setBounds(footer.removeFromRight(94).reduced(2,2));
     omni.setBounds(footer.removeFromRight(60).reduced(2,2));
     learn.setBounds(footer.removeFromRight(108).reduced(2,2));
-    status.setBounds(footer.withTrimmedRight(22));
+    footer.removeFromRight(18); // Reserve the MIDI activity lamp.
+    settingsButton.setBounds(footer.removeFromRight(96).reduced(2,2));
+    // Scale only the two overlays. Leave the host's editor transform intact.
+    const float scale=juce::jlimit(1.f,1.75f,std::min(getWidth()/1280.f,getHeight()/720.f));
+    for (juce::Component* overlay:std::initializer_list<juce::Component*>{settingsPanel.get(),rigBrowser.get()})
+        if (overlay)
+        {
+            overlay->setTransform(juce::AffineTransform::scale(scale));
+            overlay->setBounds(0,0,int(std::ceil(getWidth()/scale)),int(std::ceil(getHeight()/scale)));
+        }
+    status.setBounds(footer.withTrimmedRight(12));
     tuner.setBounds(r);
     jam.setBounds(r);
     if (library.isVisible())
         library.setBounds(r.removeFromRight(libraryWidth));
     auto routing = r.removeFromTop(ui::strip).reduced(ui::margin, 7);
+    browse.setBounds(routing.removeFromRight(88));
     routing.removeFromLeft(104);
-    layoutMenu.setBounds(routing.removeFromLeft(168));
+    layoutMenu.setBounds(routing.removeFromLeft(getWidth() < 1100 ? 150 : 168));
     routing.removeFromLeft(8);
-    sectionMenu.setBounds(routing.removeFromLeft(148));
+    sectionMenu.setBounds(routing.removeFromLeft(getWidth() < 1100 ? 128 : 148));
     routing.removeFromLeft(8);
     place(routing, { &removeSlot, &addSlot }, 62);
     capacity.setBounds(routing.removeFromLeft(110));
+    if (chainNotice.isVisible())
+    {
+        auto strip=r.removeFromTop(30).reduced(10,2);
+        if (nextCheck.isVisible()) nextCheck.setBounds(strip.removeFromRight(90).withTrimmedLeft(4));
+        showCheck.setBounds(strip.removeFromRight(82).withTrimmedLeft(4));
+        chainNotice.setBounds(strip);
+    }
 
     // Room for every chain row plus a horizontal scrollbar before the inspector takes the rest.
     const int chain = graph.routing().rows * 118 + 24 + chainScroll.getScrollBarThickness();

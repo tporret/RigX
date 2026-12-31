@@ -1,4 +1,4 @@
-#include "core/RigAssets.h"
+#include "AssetCatalog.h"
 #include "RigSerializer.h"
 
 namespace rigx
@@ -361,7 +361,7 @@ namespace
 const juce::StringArray kinds { "empty", "gate", "dualIR", "splitter", "mixer", "nam", "aidax", "hosted",
                                 "squeeze", "lift", "verdant", "riot", "velvet", "contour",
                                 "yellowDrive", "chainsaw", "blueChorus", "dimension", "jetFlange",
-                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze", "twin", "sculpt", "ember", "timber" };
+                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze", "twin", "sculpt", "ember", "timber", "powerAmp" };
 
 std::vector<Binding> routingControls(GraphEngine& graph, const RoutingPlan& plan)
 {
@@ -408,6 +408,12 @@ bool normalised(const juce::var& v)
 {
     return (v.isInt() || v.isDouble()) && double(v) >= 0 && double(v) <= 1;
 }
+}
+
+BuiltInType RigSerializer::previewType(const juce::String& name)
+{
+    const int index=kinds.indexOf(name);
+    return index<0 ? BuiltInType::empty : static_cast<BuiltInType>(index);
 }
 
 juce::var RigSerializer::snapshot(GraphEngine& graph)
@@ -499,6 +505,7 @@ juce::Result RigSerializer::save(const juce::File& file, GraphEngine& graph)
 {
     juce::var data;
     if (auto result=capture(graph,data);result.failed()) return result;
+    AssetCatalog(graph.pluginHost().libraryFolder).addReferences(data,file);
     juce::TemporaryFile temp(file);
     const auto json = juce::JSON::toString(data);
     if (! temp.getFile().replaceWithData(json.toRawUTF8(), json.getNumBytesAsUTF8())
@@ -623,10 +630,9 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                 auto a = item["a"].toString(), b = item["b"].toString();
                 if (p.type==BuiltInType::nam && a.startsWith("factory://"))
                 {
-                    auto name=a.substring(10);
-                    if(name.containsAnyOf("/\\:") || !name.endsWithIgnoreCase(".nam"))
-                        return juce::Result::fail("Invalid factory capture name.");
-                    a=rigx::rigAssets().getChildFile("starter_pack/Factory/NAM").getChildFile(name).getFullPathName();
+                    auto resolved=AssetCatalog({}).resolve(a);
+                    if (resolved==juce::File()) return juce::Result::fail("Invalid factory capture name.");
+                    a=resolved.getFullPathName();
                 }
                 if (hostRecall && juce::File::isAbsolutePath(a) && (!juce::File(a).existsAsFile()
                     || (p.type==BuiltInType::dualIR && juce::File::isAbsolutePath(b) && !juce::File(b).existsAsFile())))

@@ -97,6 +97,7 @@ target_sources(RigX PRIVATE
     source/core/BuiltInNodes.cpp
     source/core/NativeEffects.cpp
     ${host_sources}
+    source/core/AssetCatalog.cpp
     source/core/RigSerializer.cpp
     ${editor_sources})
 
@@ -125,7 +126,7 @@ foreach(wrapper RigX_VST3 RigX_Standalone)
     target_link_libraries(${wrapper} PRIVATE RigXModels)
 endforeach()
 target_link_libraries(RigX PRIVATE RigXProfiles RigXSpatial RigXSpectral
-    juce::juce_audio_utils
+    juce::juce_audio_utils juce::juce_cryptography
     juce::juce_dsp
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
@@ -137,6 +138,7 @@ if (RIGX_BUILD_TESTS)
     add_executable(RigXSpectralTests tests/SpectralTests.cpp)
     target_link_libraries(RigXSpectralTests PRIVATE RigXSpectral)
     add_test(NAME RigXFaceplates COMMAND RigXTests --faceplates)
+    add_test(NAME RigXAssetCatalog COMMAND RigXTests --asset-catalog)
     add_test(NAME RigXFactory COMMAND RigXTests --factory)
     set_tests_properties(RigXFactory PROPERTIES SKIP_RETURN_CODE 77)
     foreach(case Learn Pedal Looper State Dense Editor)
@@ -149,6 +151,13 @@ if (RIGX_BUILD_TESTS)
     add_test(NAME RigXSilenceRouting COMMAND RigXTests --silence)
     add_test(NAME RigXEtherealDSP COMMAND RigXSpectralTests ethereal)
     add_test(NAME RigXPedalTools COMMAND RigXTests --pedal-tools)
+    add_executable(RigXPowerTests tests/PowerAmpTests.cpp)
+    add_test(NAME RigXPowerCore COMMAND RigXPowerTests)
+    set(RIGX_POWER_FIXTURE "" CACHE FILEPATH "Optional calibrated power-stage waveform fixture")
+    if(RIGX_POWER_FIXTURE)
+        add_test(NAME RigXPowerReference COMMAND RigXPowerTests "${RIGX_POWER_FIXTURE}")
+    endif()
+    add_test(NAME RigXPowerGraph COMMAND RigXTests --power-amp)
     add_test(NAME RigXTimber COMMAND RigXTests --timber)
     add_test(NAME RigXUndertow COMMAND RigXTests --undertow)
     add_test(NAME RigXHush COMMAND RigXTests --hush)
@@ -205,6 +214,7 @@ if (RIGX_BUILD_TESTS)
         source/core/GraphEngine.cpp
     source/core/MidiLearnEngine.cpp
         source/core/RoutingPlan.cpp
+        source/core/AssetCatalog.cpp
         source/core/RigSerializer.cpp)
     add_dependencies(RigXTests RigXProbe_VST3 RigXProbe_LV2 ClapProbe)
     target_include_directories(RigXTests PRIVATE source "${clapsdk_SOURCE_DIR}/include")
@@ -216,7 +226,7 @@ if (RIGX_BUILD_TESTS)
     add_test(NAME RigXSpectralPDC COMMAND RigXTests --spectral-pdc)
     target_link_libraries(RigXTests PRIVATE RigXProfiles RigXSpatial RigXSpectral
         RigXModels
-        juce::juce_audio_utils
+        juce::juce_audio_utils juce::juce_cryptography
         juce::juce_dsp
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)

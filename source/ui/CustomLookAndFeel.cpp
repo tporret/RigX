@@ -53,8 +53,14 @@ void led(juce::Graphics& g, juce::Point<float> centre, juce::Colour colour, floa
 bool motion()
 {
    #if JUCE_WINDOWS
+    // Check the OS preference periodically instead of on each animation tick.
+    static thread_local juce::uint32 checked=0;
+    static thread_local bool animate=true;
+    auto now=juce::Time::getMillisecondCounter();
+    if (checked && now-checked<1000) return animate;
+    checked=now;
     int enabled = 1;
-    return ! SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &enabled, 0) || enabled;
+    return animate=(! SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &enabled, 0) || enabled);
    #else
     return true;
    #endif
@@ -118,6 +124,7 @@ CustomLookAndFeel::CustomLookAndFeel()
         { juce::PopupMenu::highlightedTextColourId, text },
         { juce::TextEditor::backgroundColourId, base }, { juce::TextEditor::textColourId, text },
         { juce::TextEditor::highlightColourId, gold.withAlpha(0.3f) },
+        { juce::TextEditor::focusedOutlineColourId, ui::studio::champagne },
         { juce::CaretComponent::caretColourId, gold },
         { juce::ListBox::backgroundColourId, panel }, { juce::Label::textColourId, text },
         { juce::Slider::rotarySliderFillColourId, gold }, { juce::Slider::trackColourId, gold },
@@ -132,21 +139,27 @@ void CustomLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int w,
 {
     const auto centre = juce::Rectangle<int>(x, y, w, h).toFloat().getCentre();
     const float r = float(juce::jmin(w, h)) * 0.5f - 1;
+    if (r<12.f)
+        return LookAndFeel_V4::drawRotarySlider(g,x,y,w,h,v,start,end,slider);
+    const bool compact=r<27.f;
     const float angle = start + (end - start) * v;
     const float dim = slider.isEnabled() ? 1.f : 0.35f;
     const bool hot = slider.isEnabled() && slider.isMouseOverOrDragging();
     const auto accent = slider.findColour(juce::Slider::rotarySliderFillColourId).withMultipliedAlpha(dim);
     const auto at = [centre](float radius, float a) { return centre.getPointOnCircumference(radius, a); };
 
-    for (int tick = 0; tick <= 10; ++tick)
+    const bool hardware=slider.getProperties().contains("rigxDefault");
+    const auto metal=juce::Colour(0xffd3d4d1).interpolatedWith(accent,.19f);
+    const int divisions=hardware && r>=35 ? 20 : 10;
+    for (int tick = 0; tick <= divisions; ++tick)
     {
-        const float a = start + (end - start) * float(tick) / 10;
-        const bool major = tick % 5 == 0;
-        g.setColour((major ? muted : faint).withMultipliedAlpha(dim));
+        const float a = start + (end - start) * float(tick) / float(divisions);
+        const bool major = tick % (divisions/2) == 0;
+        g.setColour((major ? text : ui::studio::label.withAlpha(.6f)).withMultipliedAlpha(dim));
         g.drawLine({ at(r - (major ? 3.5f : 2.5f), a), at(r, a) }, 1);
     }
 
-    const float ring = r - 5.5f;
+    const float ring = r - (compact?4.5f:5.5f);
     juce::Path track, value;
     track.addCentredArc(centre.x, centre.y, ring, ring, 0, start, end, true);
     value.addCentredArc(centre.x, centre.y, ring, ring, 0, start, angle, true);
@@ -155,8 +168,15 @@ void CustomLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int w,
     g.setColour(hot ? accent.brighter(0.2f) : accent);
     g.strokePath(value, rounded(2.5f));
 
-    // Graphite cap: soft contact shadow, machined bevel, flat face.
-    const float body = ring - 4.5f;
+    if (hardware)
+    {
+        // A stationary index on the scale marks the existing Ctrl-click reset value.
+        const float reset=start+(end-start)*float(slider.getProperties()["rigxDefault"]);
+        g.setColour(ui::studio::champagne.withMultipliedAlpha(dim));
+        g.fillEllipse(juce::Rectangle<float>(3.2f,3.2f).withCentre(at(r-1.8f,reset)));
+    }
+    // Recessed collar, radial grip and spun aluminium insert.
+    const float body = ring - (compact?2.8f:4.5f);
     const auto cap = juce::Rectangle<float>(body * 2, body * 2).withCentre(centre);
     g.setColour(juce::Colours::black.withAlpha(0.3f * dim));
     g.fillEllipse(cap.expanded(1).translated(0, 2));
@@ -171,21 +191,53 @@ void CustomLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int w,
     g.setColour(base);
     g.fillEllipse(cap.reduced(3));
     const auto face = cap.reduced(body * 0.39f);
-    const auto metal = juce::Colour(0xffdedbd1).interpolatedWith(accent, 0.32f);
-    juce::ColourGradient bevel(metal.darker(0.55f), face.getX(), face.getY(),
-                               metal, face.getRight(), face.getBottom(), false);
-    bevel.addColour(0.34, metal.brighter(0.48f));
-    bevel.addColour(0.65, metal.darker(0.38f));
+    if (body>=10.f)
+    {
+        juce::Path flutes;
+        const int count=compact ? 24 : 48;
+        for (int i=0;i<count;++i)
+        {
+            auto phase=juce::MathConstants<float>::twoPi*float(i)/float(count);
+            flutes.startNewSubPath(at(body*.75f,phase));
+            flutes.lineTo(at(body*.88f,phase));
+        }
+        g.setColour(juce::Colours::white.withAlpha((compact?.26f:.14f)*dim));
+        g.strokePath(flutes,juce::PathStrokeType(1.f));
+    }
+    const auto alloy=metal.interpolatedWith(base,1.f-dim);
+    g.setColour(juce::Colours::black.withAlpha(.78f));
+    g.fillEllipse(face.expanded(1.3f).translated(0,1));
+    juce::ColourGradient bevel(alloy.darker(.45f),face.getX(),face.getY(),
+                               alloy.darker(.58f),face.getRight(),face.getBottom(),false);
+    bevel.addColour(.24,alloy.brighter(.36f));
+    bevel.addColour(.48,alloy);
+    bevel.addColour(.65,alloy.darker(.32f));
+    bevel.addColour(.85,alloy.brighter(.19f));
     g.setGradientFill(bevel);
     g.fillEllipse(face);
-    g.setColour(juce::Colours::white.withAlpha(0.4f));
-    g.drawEllipse(face, 0.8f);
+    g.setColour(juce::Colours::white.withAlpha(.55f*dim));
+    g.drawEllipse(face,.9f);
+    if (body>=17.f)
+    {
+        g.setColour(base.withAlpha(.22f));
+        g.drawEllipse(face.reduced(1.8f),.7f);
+        g.setColour(juce::Colours::white.withAlpha(.14f*dim));
+        for (float d=3;d<body*.57f;d+=2.4f)
+            g.drawEllipse(face.reduced(d),.5f);
+    }
 
     juce::Path pointer;
     pointer.startNewSubPath(at(body * 0.68f, angle));
-    pointer.lineTo(at(body - 1, angle));
-    g.setColour(hot ? accent : text.withMultipliedAlpha(dim));
-    g.strokePath(pointer, rounded(2));
+    pointer.lineTo(at(body - (compact?.25f:1.f), angle));
+    g.setColour(base);
+    g.strokePath(pointer,rounded(compact?2.8f:3.8f));
+    g.setColour(hot ? accent.brighter(.45f) : text.withMultipliedAlpha(dim));
+    g.strokePath(pointer, rounded(compact?1.6f:2.1f));
+    if (hot || slider.hasKeyboardFocus(false))
+    {
+        g.setColour(accent.withAlpha(.7f));
+        g.drawEllipse(cap.expanded(1),1.1f);
+    }
 }
 
 void CustomLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float lo,
@@ -204,7 +256,8 @@ void CustomLookAndFeel::drawLinearSlider(juce::Graphics& g, int x, int y, int w,
                                            juce::Colour(0xff232932), 0, thumb.getBottom(), false));
     g.fillRoundedRectangle(thumb, 2);
     g.setColour(base);
-    g.drawRoundedRectangle(thumb, 2, 1);
+    if (slider.hasKeyboardFocus(false)) g.setColour(ui::studio::champagne);
+    g.drawRoundedRectangle(thumb, 2, slider.hasKeyboardFocus(false)?2.f:1.f);
     g.setColour(slider.isMouseOverOrDragging() ? accent : text.withMultipliedAlpha(dim));
     g.fillRect(pos - 0.5f, thumb.getY() + 4, 1.f, thumb.getHeight() - 8);
 }
@@ -218,16 +271,42 @@ void CustomLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b,
     const float dim = b.isEnabled() ? 1.f : 0.4f;
     const auto r = b.getLocalBounds().toFloat().reduced(0.5f);
 
+    const bool focused=b.hasKeyboardFocus(false) && b.isEnabled();
+    if (focused && (look==ui::Look::workspace || look==ui::Look::toggle))
+    {
+        g.setColour(ui::studio::champagne);
+        g.drawRoundedRectangle(r.reduced(1),4,1.5f);
+    }
+    if (look == ui::Look::workspace)
+    {
+        if (on || over || down)
+        {
+            g.setColour(on ? ui::studio::champagne.withAlpha(.105f) : ui::studio::bevel);
+            g.fillRoundedRectangle(r.reduced(1, 3), 4);
+        }
+        if (on || b.hasKeyboardFocus(false))
+        {
+            g.setColour(on ? ui::studio::champagne : text);
+            g.fillRect(9, b.getHeight()-3, b.getWidth()-18, 2);
+        }
+        return;
+    }
+
     if (look == ui::Look::toggle)
     {
         const auto track = r.withSizeKeepingCentre(34, 18);
-        g.setColour((on ? accent.withAlpha(0.2f) : base).withMultipliedAlpha(dim));
-        g.fillRoundedRectangle(track, 9);
-        g.setColour((on ? accent : over ? muted : rule).withMultipliedAlpha(dim));
-        g.drawRoundedRectangle(track, 9, 1);
+        g.setColour(base);
+        g.fillRoundedRectangle(track,9);
         g.setColour((on ? accent : over ? text : muted).withMultipliedAlpha(dim));
-        g.fillEllipse(juce::Rectangle<float>(10, 10)
-                          .withCentre({ on ? track.getRight() - 9 : track.getX() + 9, track.getCentreY() }));
+        g.drawRoundedRectangle(track,9,1);
+        const auto contact=juce::Rectangle<float>(13,13).withCentre(
+            {on ? track.getRight()-9 : track.getX()+9,track.getCentreY()});
+        g.setGradientFill(juce::ColourGradient((down?muted:text).withMultipliedAlpha(dim),0,contact.getY(),
+                                               faint.withMultipliedAlpha(dim),0,contact.getBottom(),false));
+        g.fillEllipse(contact);
+        g.setColour(base.withAlpha(.5f));
+        g.drawVerticalLine(int(contact.getCentreX()),contact.getY()+3,contact.getBottom()-3);
+        ui::led(g,{on?track.getX()+8:track.getRight()-8,track.getCentreY()},accent,on?dim:0.f);
         return;
     }
 
@@ -248,11 +327,13 @@ void CustomLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b,
         g.fillPath(shape);
     }
     g.setColour((lit ? accent.withAlpha(0.75f) : rule).withMultipliedAlpha(dim));
-    g.strokePath(shape, juce::PathStrokeType(1));
+    if (focused) g.setColour(ui::studio::champagne);
+    g.strokePath(shape, juce::PathStrokeType(focused?2.f:1.f));
 }
 
 juce::Font CustomLookAndFeel::getTextButtonFont(juce::TextButton& b, int)
 {
+    if (lookOf(b) == ui::Look::workspace) return ui::caps(12);
     return ui::caps(lookOf(b) == ui::Look::node ? 9.f : 10.5f);
 }
 
@@ -299,8 +380,19 @@ void CustomLookAndFeel::drawComboBox(juce::Graphics& g, int w, int h, bool, int,
     const float dim = box.isEnabled() ? 1.f : 0.45f;
     g.setColour(box.findColour(juce::ComboBox::backgroundColourId).withMultipliedAlpha(dim));
     g.fillRoundedRectangle(r, ui::radius);
-    g.setColour((box.isPopupActive() ? gold.withAlpha(0.8f) : rule).withMultipliedAlpha(dim));
-    g.drawRoundedRectangle(r, ui::radius, 1);
+    const bool focused=box.hasKeyboardFocus(true);
+    g.setColour((focused ? ui::studio::champagne : box.isPopupActive() ? gold.withAlpha(0.8f) : rule).withMultipliedAlpha(dim));
+    g.drawRoundedRectangle(r, ui::radius, focused?2.f:1.f);
+    if (bool(box.getProperties()["studioPreset"]) && box.getText().isNotEmpty())
+    {
+        g.setColour(ui::studio::champagne.withMultipliedAlpha(dim));
+        for (int i = 0; i < 3; ++i)
+        {
+            const int y = h/2 + (i-1)*5;
+            g.fillRect(11, y, 13, 1);
+            g.fillRoundedRectangle(float(i == 1 ? 18 : 13), float(y-1), 3.f, 3.f, 1.f);
+        }
+    }
     const float cx = float(w) - 13, cy = float(h) * 0.5f;
     juce::Path arrow;
     arrow.startNewSubPath(cx - 3.5f, cy - 1.5f);
@@ -312,8 +404,10 @@ void CustomLookAndFeel::drawComboBox(juce::Graphics& g, int w, int h, bool, int,
 
 void CustomLookAndFeel::positionComboBoxText(juce::ComboBox& box, juce::Label& label)
 {
-    label.setBounds(9, 0, box.getWidth() - 32, box.getHeight());
-    label.setFont(getComboBoxFont(box));
+    const bool preset = bool(box.getProperties()["studioPreset"]);
+    const int left = preset ? 31 : 9;
+    label.setBounds(left, 0, box.getWidth() - left - 23, box.getHeight());
+    label.setFont(preset ? ui::font(14, true) : getComboBoxFont(box));
 }
 
 void CustomLookAndFeel::drawPopupMenuBackground(juce::Graphics& g, int w, int h)
