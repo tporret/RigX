@@ -48,3 +48,39 @@ Thumbs.db
 !/assets/starter_pack/README.md
 !/assets/starter_pack/Factory/
 /assets/starter_pack/Factory/NAM/
+
+# Simulation output (keep circuit decks and regression CSVs)
+/tools/**/*.raw
+/tools/**/*.db
+/tools/**/*.db-shm
+/tools/**/*.db-wal
+/tools/**/*.db-journal
+/tools/**/*.fft
+
+# Python environments and analysis caches
+__pycache__/
+*.py[co]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local audio intermediates and DAW caches
+*.f32
+*.pcm
+*.aif
+*.aiff
+*.ogg
+*.m4a
+*.reapeaks
+*.asd
+
+# Additional local build products and crash dumps
+/Testing/
+/CMakeScripts/
+*.dmp
+*.ipch
+*.tlog
+*.lastbuildstate
+*.VC.db
+*.VC.opendb

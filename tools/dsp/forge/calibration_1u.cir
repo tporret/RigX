@@ -1,0 +1,20 @@
+FORGE B1 reduced 6L6GC pair calibration (current probes in V/A)
+.param supply=450 screen=400 raa=5600
+.func drive(g) {max(0,1+g*400/(69*screen))}
+.func plate(p,g) {0.362*pow(screen/400,1.43)*pow(drive(g),2.4)*(1-exp(-pow(max(p,0)/(0.133*screen),2)))*(1+0.0003*(p-screen))}
+.func scr(p,g) {0.028*pow(screen/400,1.5)*pow(drive(g),3)*(1+1.6*exp(-max(p,0)/(0.15*screen)))}
+Vp gp 0 SINE(-37 35 1k)
+Vn gn 0 SINE(-37 -35 1k)
+Rload swing 0 {raa/4}
+Bpair 0 swing I=plate(supply-V(swing),V(gp))-plate(supply+V(swing),V(gn))
+Bap ap 0 V=supply-V(swing)
+Ban an 0 V=supply+V(swing)
+Bip ip 0 V=plate(V(ap),V(gp))
+Bin ineg 0 V=plate(V(an),V(gn))
+Bsp sp 0 V=scr(V(ap),V(gp))
+Bsn sn 0 V=scr(V(an),V(gn))
+Bsec sec 0 V=2*V(swing)/sqrt(raa/8)
+.options plotwinsize=0 numdgt=15 reltol=1e-7
+.save V(gp) V(gn) V(ap) V(an) V(ip) V(ineg) V(sp) V(sn) V(sec)
+.tran 0 4m 0 1u
+.end

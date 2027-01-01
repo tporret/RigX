@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(RigX VERSION 0.9.82 LANGUAGES CXX)
+project(RigX VERSION 0.9.83 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -210,8 +210,34 @@ if (RIGX_BUILD_TESTS)
     add_executable(RigXDspBench tests/DspBench.cpp)
     target_link_libraries(RigXDspBench PRIVATE RigXSpatial)
     add_test(NAME RigXDspMeasurements COMMAND RigXDspBench "${CMAKE_CURRENT_BINARY_DIR}/dsp-$<CONFIG>.csv")
+    add_executable(RigXForgeIdle tests/ForgeIdle.cpp)
+    add_test(NAME RigXForgeIdle COMMAND RigXForgeIdle "${CMAKE_CURRENT_BINARY_DIR}/forge-idle-$<CONFIG>.csv")
     add_executable(RigXForgeBench tests/ForgeBench.cpp)
     add_test(NAME RigXForgeResponse COMMAND RigXForgeBench "${CMAKE_CURRENT_BINARY_DIR}/forge-$<CONFIG>.csv")
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXForgeLoopMargins COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/feedback.py")
+        add_test(NAME RigXForgeFeedback COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_feedback.py")
+        add_test(NAME RigXForgeSupply COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_supply.py")
+        add_test(NAME RigXForgeTransformer COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_transformer.py")
+        add_test(NAME RigXForgeImpedance COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_transformer.py" --sweep)
+        add_test(NAME RigXForgeInverter COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_inverter.py")
+        add_test(NAME RigXForgeScreen COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_valve.py" --model C3)
+        add_test(NAME RigXForgeResistance COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_valve.py" --model C2)
+        add_test(NAME RigXForgeValve COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_valve.py")
+        add_test(NAME RigXForgePair COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_pair.py")
+    endif()
+    add_executable(RigXForgeRealtime tests/ForgeRealtime.cpp)
+    add_test(NAME RigXForgeRealtime COMMAND RigXForgeRealtime)
     add_executable(RigXPowerTests tests/PowerAmpTests.cpp)
     add_test(NAME RigXPowerCore COMMAND RigXPowerTests)
     set(RIGX_POWER_FIXTURE "" CACHE FILEPATH "Optional calibrated power-stage waveform fixture")

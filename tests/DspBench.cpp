@@ -9,6 +9,20 @@
 #include <stdexcept>
 #include <vector>
 
+namespace rigx {
+struct PowerAmpProbe {
+    static int firDelay(int rate) {
+        PowerAmp amp;
+        amp.prepare(rate,64);
+        std::array<double,33> ir{};
+        for(int i=0;i<=64;++i)
+            for(int j=0;j<=64;++j)
+                if((i+j)%4==0) ir[(i+j)/4]+=4.*amp.fir[i]*amp.fir[j];
+        return int(std::max_element(ir.begin(),ir.end())-ir.begin());
+    }
+};
+}
+
 namespace {
 using Audio = std::vector<float>;
 using View = std::span<const float>;
@@ -103,7 +117,15 @@ void measure(std::ostream& out,const char* name,int rate) {
     int delay=int(std::max_element(ir.begin(),ir.end(),[](float a,float b){return std::abs(a)<std::abs(b);})-ir.begin());
     emit(64,0,"impulse_peak_samples",delay);
     emit(64,0,"declared_samples",Node::getLatencySamples());
-    require(peak(ir)>0 && delay==Node::getLatencySamples(),"impulse latency mismatch");
+    int expectedPeak=Node::getLatencySamples();
+    if constexpr(std::is_same_v<Node,rigx::PowerAmp>) {
+        // Separate fixed resampling latency from the reactive load's phase response.
+        auto fixed=rigx::PowerAmpProbe::firDelay(rate);
+        emit(64,0,"fir_delay_samples",fixed);
+        require(fixed==16 && fixed==Node::getLatencySamples(),"FORGE FIR latency");
+        if(rate==192000) expectedPeak=17;
+    }
+    require(peak(ir)>0 && delay==expectedPeak,"impulse latency mismatch");
     auto silence=render<Node>(rate,64,Audio(n));
     emit(64,0,"silence_rms_dbfs",db(rms(silence)));
     for(int k:{5,10,50,100,200,500,1000,1600,1800,2000}) {

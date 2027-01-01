@@ -583,3 +583,11 @@ listening review. All 106 Release tests passed. The [sign-off](dsp/halo/SIGNOFF.
 records compatibility, the frozen reference set and unresolved risks.
 Use the [family standard](dsp/STANDARD.md) for FORGE and later families.
 Public release remains deferred.
+
+## 2027-01-01 - FORGE 0.9.83-A
+
+[Source audit and review](dsp/forge/AUDIT.md) against 1c7a292. All 5,318
+historical response rows matched. The new idle test checked 72 normalized
+operating points. All 107 Release tests passed. Preserve the current
+runtime while selecting a 6L6GC model against published AB1 data.
+The normalized table has no established physical current calibration.

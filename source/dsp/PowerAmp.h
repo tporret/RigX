@@ -1,5 +1,6 @@
 #pragma once
 #include "PowerAmpTables.h"
+#include "Forge6L6.h"
 #include <span>
 #include <numbers>
 
@@ -14,6 +15,9 @@ public:
     void prepare(double rate,int) {
         static const forge::Tables shared;
         tables=&shared;
+        static const forge::SixL6Table loaded;
+        model=&loaded;
+        rate6.prepare(4*rate);
         constexpr double pi=std::numbers::pi;
         auto pole=[&](double hz){return float(1-std::exp(-2*pi*hz/(4*rate)));};
         low=pole(135); high=pole(3200);
@@ -59,19 +63,43 @@ public:
     }
 private:
     friend struct PowerAmpProbe; // Offline access to isolated load and supply states.
-    struct State {
-        float input[32]{},out[128]{};
-        int wr=0,pos=0;
+    struct LegacyState {
         float plate=0,screen=0,feedback=0,previous=0,bass=0,treble=0,flux=0,remanence=0,
               offset=0,bp=0,lp=0,coil=0;
     };
+    struct State : LegacyState {
+        forge::SixL6State valve;
+        float input[32]{},out[128]{};
+        int wr=0,pos=0;
+        bool loadedOnly=false,legacyOnly=false;
+    };
     std::array<State,2> channels{};
     const forge::Tables* tables=nullptr;
+    const forge::SixL6Table* model=nullptr;
+    forge::SixL6Rate rate6{};
     Params a;
     bool first=true;
     float weights[4]{},fir[65]{},low{},high{},rise{},dc{},magnetic{},attack{},release{},smooth{},g{},norm{};
     static float sat(float x) noexcept {return x/std::sqrt(1+x*x);}
     float stage(State& s,float x) const noexcept {
+        const float mix=weights[1]*(1-a.wiring)*(1-a.split);
+        if(mix<=0) {
+            if(!s.legacyOnly) s.valve={};
+            s.legacyOnly=true;
+            s.loadedOnly=false;
+            return legacy(s,x);
+        }
+        s.legacyOnly=false;
+        const float loaded=s.valve.tick(x,a,rate6,*model);
+        if(mix>=1) {
+            if(!s.loadedOnly) static_cast<LegacyState&>(s)={};
+            s.loadedOnly=true;
+            return loaded;
+        }
+        s.loadedOnly=false;
+        return mix*loaded+(1-mix)*legacy(s,x);
+    }
+    float legacy(State& s,float x) const noexcept {
         // The triode screen/plate coupling can sustain a period-two limit cycle.
         // Average consecutive 4x returns in triode mode to reject that component.
         // Use the same voltage for both legs and the feedback shelves.

@@ -1,0 +1,77 @@
+FORGE F1 dynamic_5u
+.func drive(g,s) {max(0,1+min(g,0)*400/(69*s))}
+.func emit(p,d,s) {0.362*pow(s/400,1.43)*pow(d,2.4)*((1+(0.08+0.30*d*(1-d))*ln((max(p,0)+30)/(s+30)))*(1-0.26*(d-0.46)*(1-d))+0.26*pow(1-d,2)*(p-s)/s)}
+.func ceiling(p) {0.31*pow(max(p,0)/75,1.35)}
+.func blend(a,c,s) {a*c/pow(pow(max(0,a),(2+6*pow(s/400,8)))+pow(c,(2+6*pow(s/400,8)))+1e-40,1/(2+6*pow(s/400,8)))}
+.func plate(p,g,s) {blend(emit(max(p,0),drive(g,s),s),ceiling(p),s)}
+.func baseIg(p,g,s) {0.028*pow(s/400,1.5)*pow(drive(g,s),3)*(1+1.6*exp(-max(p,0)/(0.18*s))+0.11*(1-drive(g,s))+0.65*exp(-max(p,0)/60)+2.6*(1-s/400)*exp(-max(p,0)/55))}
+.func weight(d) {exp(-pow(abs(d-0.57)/0.17,2))}
+.func scr(p,g,s) {baseIg(p,g,s)*(1+(1-s/400)*weight(drive(g,s))*(1.03/(1+exp(12*(max(0,p)/s-1.15)))-0.07))}
+Brect rect 0 V=max(0,305*sqrt(2)*abs(cos(2*pi*60*time-0.43))-2.1-V(bp))/85
+Gcharge 0 bp rect 0 1
+Cmain bp 0 35u
+Rbleed bp 0 440k
+Lch bp wire 4 Rser=0
+Rch wire bs 108
+Bchoke choke 0 V=V(wire,bs)/108
+Cscreen bs 0 20u
+Rdrop bs rail 1k
+Cdriver rail 0 20u
+Ipre rail 0 5m
+Venv env 0 PWL(0 .1 250m .1 251m 2.2 450m 2.2 451m .1 550m .1 551m 2.2 575m 2.2 576m .1 600m .1 601m 2.2 625m 2.2 626m .1 650m .1 651m 2.2 675m 2.2 676m .1)
+.func tri(v,h) {0.00228*pow(max(0,h+max(v,0)/65+0.65),1.5)}
+
+Vbias bias 0 -37
+Bdrive src 0 V=V(env)*sin(2*pi*200*time)
+Cin src g1 500p
+Rg1 g1 tail 1Meg
+Rg2 g2 tail 1Meg
+Cref g2 fb 100n
+Rk k tail 470
+Rt tail fb 22k
+Rf fb 0 100
+Rreturn fb 0 820
+Ra rail a 82k
+Rb rail b 100k
+Ba a k I=tri(V(a,k),V(g1,k))
+Bb b k I=tri(V(b,k),V(g2,k))
+Bg1 g1 k I=max(0,V(g1,k))/10k
+Bg2 g2 k I=max(0,V(g2,k))/10k
+Ca a x 100n
+Cb b y 100n
+Rx x bias 220k
+Ry y bias 220k
+Rs1 x gp 1500
+Rs2 y gn 1500
+Bload1 gp 0 I=200u*max(0,V(gp))
+Bload2 gn 0 I=200u*max(0,V(gn))
+Bdriver driver 0 V=V(rail,a)/82k+V(rail,b)/100k+5m
+Rsg1 bs sp 470
+Rsg2 bs sn 470
+Bsg1 sp 0 I=scr(V(bp)-V(pri)/2,V(gp),max(1,V(sp)))
+Bsg2 sn 0 I=scr(V(bp)+V(pri)/2,V(gn),max(1,V(sn)))
+Bscreen screenload 0 V=(V(bs,sp)+V(bs,sn))/470
+Bip ip 0 V=plate(V(bp)-V(pri)/2,V(gp),max(1,V(sp)))
+Bin ineg 0 V=plate(V(bp)+V(pri)/2,V(gn),max(1,V(sn)))
+Bdraw draw 0 V=V(ip)+V(ineg)
+Gplates bp 0 draw 0 1
+Gpair 0 pri ip ineg 0.5
+Rprimary pri leak 160.5
+Lleak leak core 47.2m Rser=0
+Gflux 0 flux core 0 1
+Cflux flux 0 1
+Rdrift flux 0 100
+Bmag core 0 I=V(flux)/1220*(1+1*pow(abs(V(flux))/5,8))
+Rsecondary core out 247.5
+Rcoil out coil 6138.0
+Lcoil coil mot 0.5775 Rser=0
+Rmot mot 0 31990.423728813566
+Lmot mot 0 8.80718572573074 Rser=0
+Cmot mot 0 3.254973080988964e-07
+Bvolts sec 0 V=V(out)/sqrt(825)
+Bamps amps 0 V=V(core,out)/(0.30*sqrt(825))
+.options plotwinsize=0 numdgt=15 reltol=1e-6
+.nodeset V(bp)=380 V(bs)=378 V(sp)=377 V(sn)=377 V(rail)=370
+.save V(bp) V(bs) V(rail) V(sp) V(sn) V(gp) V(gn) V(pri) V(sec) V(amps) V(rect) V(draw) V(screenload) V(choke) V(driver)
+.tran 0 900m 0 5u
+.end

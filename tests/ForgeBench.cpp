@@ -20,8 +20,14 @@ struct PowerAmpProbe {
         for(int i=0;i<128;++i) sum+=(i%2?-1.:1.)*amp.channels[0].out[i];
         return std::abs(sum)/128;
     }
-    static float plate(const PowerAmp& amp) {return amp.channels[0].plate;}
-    static float screen(const PowerAmp& amp) {return amp.channels[0].screen;}
+    static float plate(const PowerAmp& amp) {
+        const auto& s=amp.channels[0];
+        return s.loadedOnly?s.valve.drop/382.56f:s.plate;
+    }
+    static float screen(const PowerAmp& amp) {
+        const auto& s=amp.channels[0];
+        return s.loadedOnly?s.valve.screenDrop/381.12f:s.screen;
+    }
 };
 }
 namespace {
