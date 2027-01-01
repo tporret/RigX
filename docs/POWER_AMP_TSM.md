@@ -1,8 +1,8 @@
 # Power Amp TSM | Architecture & Reference Plan
 
-See the [0.9.83-A source audit and operating-point baseline](dsp/forge/AUDIT.md)
-for the current implementation, measured limits and proposed 6L6GC reference.
-The design targets below include future work.
+See the [0.9.83-K development sign-off](dsp/forge/SIGNOFF.md) for the
+accepted 6L6GC path and measured limits. The [Phase A audit](dsp/forge/AUDIT.md)
+and prototype plan below describe earlier behavior and design targets.
 
 ## FORGE prototype | Windows 11, C++20, JUCE 8.0.6
 

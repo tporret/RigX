@@ -591,3 +591,9 @@ historical response rows matched. The new idle test checked 72 normalized
 operating points. All 107 Release tests passed. Preserve the current
 runtime while selecting a 6L6GC model against published AB1 data.
 The normalized table has no established physical current calibration.
+
+## 2027-01-01 | FORGE 0.9.83-K
+
+[Development sign-off](dsp/forge/SIGNOFF.md) accepted the Phase J 6L6GC
+pentode / long-tailed pair path with both loads. Six owner listening
+approvals and 120/120 Release tests passed. The next family is FOUNDRY.

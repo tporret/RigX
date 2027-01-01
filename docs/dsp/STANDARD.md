@@ -39,7 +39,10 @@ families. HALO's historical phase names remain unchanged.
 | Version | Family | Primary checks |
 |---|---|---|
 | 0.9.82 | HALO | Branch phase and magnitude, lamp memory, tremolo depth, pan invariants, tempo and expression |
-| 0.9.83 | FORGE | Operating point, load line, screen behavior, supply sag and recovery, feedback stability, complex reactive loads, drive sweeps and preamp-only routing |
+| 0.9.83 | [FORGE](forge/SIGNOFF.md) | Operating point, load line, screen behavior, supply sag and recovery, feedback stability, complex reactive loads, drive sweeps and preamp-only routing |
+| 0.9.831 | FOUNDRY | NAM reference parity, calibration, rate conversion and dynamics |
+| 0.9.832 | BAFFLE | Convolution accuracy, IR timing, polarity, dual IR interaction and headroom |
+| 0.9.833 | Amplifier chain | Stage levels, latency, transient response and cabinet routing |
 | 0.9.84 | Drive, distortion and fuzz | Input loading, transfer symmetry, clipping knee, harmonics, intermodulation, alias sweep and oversampling latency |
 | 0.9.85 | Compressors | Static curve, knee, detector calibration, attack and release, program dependence, channel link and gain recovery |
 | 0.9.86 | Chorus, flanger and phaser | Delay interpolation, notch trajectory, phase continuity, feedback stability, stereo fold-down and clock sync |

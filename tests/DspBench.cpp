@@ -15,9 +15,10 @@ struct PowerAmpProbe {
         PowerAmp amp;
         amp.prepare(rate,64);
         std::array<double,33> ir{};
-        for(int i=0;i<=64;++i)
-            for(int j=0;j<=64;++j)
-                if((i+j)%4==0) ir[(i+j)/4]+=4.*amp.fir[i]*amp.fir[j];
+        int factor=amp.factor;
+        for(int i=0;i<=16*factor;++i)
+            for(int j=0;j<=16*factor;++j)
+                if((i+j)%factor==0) ir[(i+j)/factor]+=factor*amp.up6[i]*amp.down6[j];
         return int(std::max_element(ir.begin(),ir.end())-ir.begin());
     }
 };
@@ -123,7 +124,8 @@ void measure(std::ostream& out,const char* name,int rate) {
         auto fixed=rigx::PowerAmpProbe::firDelay(rate);
         emit(64,0,"fir_delay_samples",fixed);
         require(fixed==16 && fixed==Node::getLatencySamples(),"FORGE FIR latency");
-        if(rate==192000) expectedPeak=17;
+        // Phase J's reactive response moves the largest wet lobe.
+        expectedPeak=rate==192000?20:rate==96000?18:rate==88200?15:17;
     }
     require(peak(ir)>0 && delay==expectedPeak,"impulse latency mismatch");
     auto silence=render<Node>(rate,64,Audio(n));

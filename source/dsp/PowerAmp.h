@@ -17,7 +17,9 @@ public:
         tables=&shared;
         static const forge::SixL6Table loaded;
         model=&loaded;
-        rate6.prepare(4*rate);
+        // Maintain at least 352.8 kHz internally at supported host rates.
+        factor=rate<88200?8:4;
+        rate6.prepare(factor*rate);
         constexpr double pi=std::numbers::pi;
         auto pole=[&](double hz){return float(1-std::exp(-2*pi*hz/(4*rate)));};
         low=pole(135); high=pole(3200);
@@ -36,6 +38,40 @@ public:
             sum+=fir[i];
         }
         for(auto& h:fir) h/=float(sum);
+        // Symmetric FIRs (16 * factor + 1 taps) keep the 16-frame round trip. The windowed
+        // polynomial rolls off the coil rise in physical Hz. At lower rates
+        // both sections precede the nonlinearity to limit folded products.
+        // At higher rates split them to stay within eight host samples per side.
+        double shape=.304-.001*std::clamp(96000/rate-1.,0.,1.);
+        const bool cascade=rate<=96000;
+        const double spacing=std::min(rate/192000.,1.);
+        double section[65]{},combined[129]{};
+        for(int i=0;i<=64;++i) {
+            double t=(i-32)*pi/32;
+            section[i]=.5*(1+std::cos(t))*(1-shape*t*t);
+        }
+        if(cascade)
+            for(int i=0;i<=64;++i)
+                for(int j=0;j<=64;++j) combined[i+j]+=section[i]*section[j];
+        auto lp=[&](double x) {
+            if(std::abs(x)>32) return 0.;
+            double w=.54+.46*std::cos(pi*x/32);
+            return w*(x==0?.231:std::sin(.231*pi*x)/(pi*x));
+        };
+        const int radius=cascade?64:32;
+        const auto* kernel=cascade?combined:section;
+        for(int i=0;i<=16*factor;++i) {
+            double n=i*4./factor-32,value=0;
+            for(int j=-radius;j<=radius;++j)
+                value+=kernel[j+radius]*lp(n-j*spacing);
+            up6[i]=float(value);
+            down6[i]=float(cascade?lp(n):value);
+        }
+        for(auto* h:{up6,down6}) {
+            double total=0;
+            for(int i=0;i<=16*factor;++i) total+=h[i];
+            for(int i=0;i<=16*factor;++i) h[i]/=float(total);
+        }
         reset();
     }
     void reset() noexcept { channels={}; first=true; }
@@ -57,8 +93,9 @@ public:
                 &Params::load,&Params::output};
             for(auto f:fields) ramp(a.*f,target.*f);
             first=false;
-            left[i]=sample(channels[0],left[i]);
-            right[i]=sample(channels[1],right[i]);
+            const float mix=weights[1]*(1-a.wiring)*(1-a.split);
+            left[i]=sample(channels[0],left[i],mix);
+            right[i]=sample(channels[1],right[i],mix);
         }
     }
 private:
@@ -69,8 +106,8 @@ private:
     };
     struct State : LegacyState {
         forge::SixL6State valve;
-        float input[32]{},out[128]{};
-        int wr=0,pos=0;
+        float input[32]{},out[128]{},valveOut[256]{};
+        int wr=0,pos=0,valvePos=0;
         bool loadedOnly=false,legacyOnly=false;
     };
     std::array<State,2> channels{};
@@ -79,26 +116,9 @@ private:
     forge::SixL6Rate rate6{};
     Params a;
     bool first=true;
-    float weights[4]{},fir[65]{},low{},high{},rise{},dc{},magnetic{},attack{},release{},smooth{},g{},norm{};
+    int factor=4;
+    float weights[4]{},fir[65]{},up6[129]{},down6[129]{},low{},high{},rise{},dc{},magnetic{},attack{},release{},smooth{},g{},norm{};
     static float sat(float x) noexcept {return x/std::sqrt(1+x*x);}
-    float stage(State& s,float x) const noexcept {
-        const float mix=weights[1]*(1-a.wiring)*(1-a.split);
-        if(mix<=0) {
-            if(!s.legacyOnly) s.valve={};
-            s.legacyOnly=true;
-            s.loadedOnly=false;
-            return legacy(s,x);
-        }
-        s.legacyOnly=false;
-        const float loaded=s.valve.tick(x,a,rate6,*model);
-        if(mix>=1) {
-            if(!s.loadedOnly) static_cast<LegacyState&>(s)={};
-            s.loadedOnly=true;
-            return loaded;
-        }
-        s.loadedOnly=false;
-        return mix*loaded+(1-mix)*legacy(s,x);
-    }
     float legacy(State& s,float x) const noexcept {
         // The triode screen/plate coupling can sustain a period-two limit cycle.
         // Average consecutive 4x returns in triode mode to reject that component.
@@ -153,15 +173,45 @@ private:
         s.feedback=core+(1-a.load)*(.25f*band+.22f*(core-coilLow));
         return s.feedback;
     }
-    float sample(State& s,float x) const noexcept {
+    // Keep independent decimation histories so switching tube families
+    // never reinterprets samples at a different internal rate.
+    template<int F,bool valve>
+    float render(State& s) const noexcept {
+        auto* upFilter=valve?up6:fir;
+        auto* downFilter=valve?down6:fir;
+        auto* history=valve?s.valveOut:s.out;
+        auto& pos=valve?s.valvePos:s.pos;
+        constexpr int mask=valve?255:127;
+        float y=0;
+        for(int phase=0;phase<F;++phase) {
+            float up=0;
+            for(int k=phase;k<=16*F;k+=F) up+=upFilter[k]*s.input[(s.wr+32-k/F)&31];
+            if constexpr(valve) history[pos]=s.valve.tick(F*up,a,rate6,*model);
+            else history[pos]=legacy(s,4*up);
+            if(phase==0)
+                for(int k=0;k<=16*F;++k) y+=downFilter[k]*history[(pos+mask+1-k)&mask];
+            pos=(pos+1)&mask;
+        }
+        return y;
+    }
+    float sample(State& s,float x,float mix) const noexcept {
         s.input[s.wr]=std::isfinite(x)?std::clamp(x,-32.f,32.f):0.f;
         float y=0;
-        for(int phase=0;phase<4;++phase) {
-            float up=0;
-            for(int k=phase;k<=64;k+=4) up+=fir[k]*s.input[(s.wr+32-k/4)&31];
-            s.out[s.pos]=stage(s,4*up);
-            if(phase==0) for(int k=0;k<=64;k++) y+=fir[k]*s.out[(s.pos+128-k)&127];
-            s.pos=(s.pos+1)&127;
+        if(mix>0) {
+            y=mix*(factor==8?render<8,true>(s):render<4,true>(s));
+            s.legacyOnly=false;
+        } else if(!s.legacyOnly) {
+            s.valve={};
+            std::fill_n(s.valveOut,256,0.f);
+            s.legacyOnly=true;
+        }
+        if(mix<1) {
+            y+=(1-mix)*render<4,false>(s);
+            s.loadedOnly=false;
+        } else if(!s.loadedOnly) {
+            static_cast<LegacyState&>(s)={};
+            std::fill_n(s.out,128,0.f);
+            s.loadedOnly=true;
         }
         s.wr=(s.wr+1)&31;
         return y*a.output;

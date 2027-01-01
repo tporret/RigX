@@ -84,3 +84,6 @@ __pycache__/
 *.lastbuildstate
 *.VC.db
 *.VC.opendb
+
+# Private recordings, log archives and UI review screenshots
+/local-work/

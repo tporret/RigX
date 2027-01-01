@@ -18,10 +18,13 @@ def meter(args):
         return float(re.findall(name+r': ([-.0-9]+)',log)[-1])
     return float(report['input_i']),float(report['input_tp']),stat('Peak level dB')-stat('RMS level dB')
 
-if run('ffprobe','-v','error','-show_entries','stream=sample_rate,channels','-of','csv=p=0','RigX-DI-1.wav').stdout.strip()!='48000,1':
+source_di=Path('local-work/recordings/RigX-DI-1.wav')
+if not source_di.is_file():
+    source_di=Path('RigX-DI-1.wav')
+if run('ffprobe','-v','error','-show_entries','stream=sample_rate,channels','-of','csv=p=0',source_di).stdout.strip()!='48000,1':
     raise ValueError('Expected 48 kHz mono')
 dry=out/'input.f32'
-run('ffmpeg','-y','-i','RigX-DI-1.wav','-f','f32le',dry)
+run('ffmpeg','-y','-i',source_di,'-f','f32le',dry)
 (out/'Halo.h').write_text(run('git','show','6bc3fbf:source/dsp/Halo.h').stdout)
 with (out/'di.csv').open('w',newline='') as f:
     w=csv.writer(f)

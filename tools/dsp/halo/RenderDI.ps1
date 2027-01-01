@@ -1,6 +1,10 @@
 param([string]$InputWav='RigX-DI-1.wav',[switch]$Optical,[switch]$Bias,[switch]$Harmonic,[switch]$Pan)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../../..").Path
+if(-not $PSBoundParameters.ContainsKey('InputWav')){
+    $localDI=Join-Path $root 'local-work/recordings/RigX-DI-1.wav'
+    if(Test-Path -LiteralPath $localDI -PathType Leaf){ $InputWav=$localDI }
+}
 $wav=(Resolve-Path -LiteralPath $InputWav).Path
 Push-Location $root
 try {

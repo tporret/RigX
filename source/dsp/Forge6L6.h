@@ -91,26 +91,29 @@ struct SixL6Table {
 };
 
 struct SixL6Rate {
-    float dt, input, coupling, charge, filter, depth, coil, leak, supply, dc, omega;
+    float dt, input, coupling, charge, filter, depth, coil, leak, supply, dc, omega, winding, coilGain;
     void prepare(double fs) noexcept {
         dt=float(1/fs);
         auto pole=[&](double seconds){return float(-std::expm1(-dt/seconds));};
-        input=pole(.00076);
+        input=pole(.001045);
         coupling=pole(.022);
         charge=pole(.00065);
         filter=pole(.000056);
-        depth=pole(.00060);
+        depth=pole(.00065);
         coil=pole(.0007/10);
-        leak=pole(.0472/6600);
+        // Reduced leakage and lead correction fitted to G1, not component values.
+        leak=pole(.0000013);
+        coilGain=1-.066f*(dt*176400-.23f);
+        winding=dt/(.0007f/85+dt*.5f);
         supply=pole(.010);
-        dc=pole(.013);
+        dc=pole(.018);
         omega=2*std::numbers::pi_v<float>*94*dt;
     }
 };
 
 struct SixL6State {
     float inCap{},ca{},cb{},sense{},bass{},presence{},coil{},lastI{},mot{},velocity{},
-          flux{},offset{},drop{},screenDrop{},choke{},driver{},secondary{};
+          flux{},offset{},drop{},screenDrop{},choke{},driver{},secondary{},windingCurrent{},sensePrev{},cachedBias{},idlePlate{},idleScreen{};
     static float clean(float v) noexcept { return std::abs(v)<1.e-18f?0.f:v; }
     static float soften(float x) noexcept {
         // Rational shoulder with unity incremental gain at zero.
@@ -126,10 +129,13 @@ struct SixL6State {
         };
         // G1 return in secondary volts. Depth bypasses the bass component
         // of the return. Presence shunts its high frequencies.
-        follow(sense,secondary,r.filter);
+        // Two-tap return damps alternating samples in the delayed loop.
+        float sensed=.75f*secondary+.25f*sensePrev;
+        sensePrev=secondary;
+        follow(sense,sensed,r.filter);
         follow(bass,sense,r.depth);
         float ret=sense-.705f*p.depth*bass;
-        follow(presence,ret,r.dt/(r.dt+.000040f*p.presence));
+        follow(presence,ret,r.dt/(r.dt+.0000606f*p.presence));
         float input=std::clamp(x*p.drive*1.89f,-14.f,14.f)-p.nfb*(100.f/920)*presence;
         follow(inCap,input,r.input);
         float drive=soften((input-inCap)*.2f)*5*(1-driver/372.46f);
@@ -154,22 +160,40 @@ struct SixL6State {
         current=std::clamp(current-magnet,-6.f,6.f);
         float v=(pair.volts*scale/T::turns)-T::series*magnet-T::copper*current;
         flux=clean(std::clamp(flux+r.dt*(v*T::turns-12*flux),-6.f,6.f));
+        // Cancel most of the one-step Flat compensation lag. Keep the
+        // original table load for the large-signal operating point.
+        v+=p.load*9.05f*(lastI-current);
         lastI=clean(current);
+        // Tustin 0.7 mH / 85 ohm shelf minus the 10 ohm branch already
+        // represented in the table. Limit the added voltage under overload.
+        float delta=(current-windingCurrent)*r.winding;
+        float extra=85*(current-windingCurrent-.5f*delta)-10*(current-coil);
+        windingCurrent=clean(windingCurrent+delta);
         follow(coil,current,r.coil);
         // Parallel motional RLC, Qms 6.15, Re/Qes = 6.305 ohms.
         velocity=clean(velocity+r.omega*mot);
         mot=clean(mot+r.omega*(6.305f*current-velocity-mot/6.15f));
-        follow(secondary,v,r.leak);
+        follow(secondary,v+(1-p.load)*soften(r.coilGain*extra/18)*18,r.leak);
         // F1 cycle-averaged reservoir, four-henry choke, driver RC.
-        auto idle=lut.read(bias,0,0);
-        float demand=(pair.plate-idle.plate)+(pair.screen-idle.screen);
-        follow(drop,std::clamp(270*p.sag*demand,0.f,72.f),r.supply);
+        if(cachedBias!=bias) {
+            auto q=lut.read(bias,0,0);
+            cachedBias=bias;
+            idlePlate=q.plate;
+            idleScreen=q.screen;
+        }
+        float demand=(pair.plate-idlePlate)+(pair.screen-idleScreen);
+        follow(drop,std::clamp(240*p.sag*demand,0.f,72.f),r.supply);
         choke=clean(choke+r.dt*.25f*(drop-screenDrop-108*choke));
         screenDrop=clean(std::clamp(screenDrop+r.dt*50000*
-            (choke+p.sag*(pair.screen-idle.screen)-(screenDrop-driver)*.001f),-15.f,90.f));
+            (choke+p.sag*(pair.screen-idleScreen)-(screenDrop-driver)*.001f),-15.f,90.f));
         driver=clean(driver+r.dt*50*(screenDrop-driver));
-        follow(offset,secondary,r.dc);
-        return std::clamp((secondary-offset)*.05f,-1.8f,1.8f);
+        // Smooth shoulder before DC removal and output gain. This leaves
+        // deliberate positive Output settings and FIR overshoot possible.
+        float y=secondary*.05f;
+        float u=std::abs(y)-.82f;
+        if(u>0) y=std::copysign(.82f+u/std::sqrt(1+u*u/(.48f*.48f)),y);
+        follow(offset,y,r.dc);
+        return y-offset;
     }
 };
 }

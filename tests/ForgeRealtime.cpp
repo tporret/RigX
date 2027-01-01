@@ -9,6 +9,17 @@
 namespace rigx {
 struct PowerAmpProbe {
     static auto state(const PowerAmp& amp) { return amp.channels[0].valve; }
+    // Artificial initial flux exercises the knee without assuming that a DI
+    // or the input clamp can drive this model into deep saturation.
+    static float magnetic(PowerAmp& amp,float flux) {
+        amp.reset();
+        auto& v=amp.channels[0].valve;
+        v.flux=flux;
+        PowerAmp::Params p{};
+        p.load=0;
+        v.tick(0,p,amp.rate6,*amp.model);
+        return v.lastI;
+    }
     static auto idle(const PowerAmp& amp) {return amp.model->read(-37,0,0);}
 };
 }
@@ -68,9 +79,14 @@ int render(const char* src,const char* dst) {
 
 int main(int argc,char** argv) try {
     if(argc==3) return render(argv[1],argv[2]);
-    for(int fs:{44100,48000,96000,192000}) {
+    for(int fs:{44100,48000,88200,96000,192000}) {
         Amp amp;
         amp.prepare(fs,256);
+        auto light=Probe::magnetic(amp,1);
+        auto knee=Probe::magnetic(amp,5);
+        require(light<0 && std::abs(knee/light-10)<.001f &&
+                Probe::magnetic(amp,-5)==-knee,"magnetizing current knee or sign");
+        amp.reset();
         auto idle=Probe::idle(amp);
         std::printf("%d idle %.6f %.6f\n",fs,idle.plate,idle.screen);
         require(idle.volts==0 && std::abs(idle.plate-.0923)<.003 &&

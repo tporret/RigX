@@ -236,6 +236,16 @@ if (RIGX_BUILD_TESTS)
         add_test(NAME RigXForgePair COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_pair.py")
     endif()
+    add_executable(RigXForgeScience tests/ForgeScience.cpp)
+    set(forge_measurements "${CMAKE_CURRENT_BINARY_DIR}/forge-science-$<CONFIG>.csv")
+    add_test(NAME RigXForgeScience COMMAND RigXForgeScience "${forge_measurements}"
+        "${CMAKE_CURRENT_BINARY_DIR}/forge-timing-$<CONFIG>.csv")
+    set_tests_properties(RigXForgeScience PROPERTIES FIXTURES_SETUP ForgeMeasurements)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXForgeRegression COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/science.py" "${forge_measurements}")
+        set_tests_properties(RigXForgeRegression PROPERTIES FIXTURES_REQUIRED ForgeMeasurements)
+    endif()
     add_executable(RigXForgeRealtime tests/ForgeRealtime.cpp)
     add_test(NAME RigXForgeRealtime COMMAND RigXForgeRealtime)
     add_executable(RigXPowerTests tests/PowerAmpTests.cpp)

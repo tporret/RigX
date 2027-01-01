@@ -109,3 +109,6 @@ measures -23.820 dBFS RMS and -1.773 dBFS sample peak. The listening
 copy adds 0.2994 dB to match the earlier recording at -23.520 dBFS RMS.
 No cabinet, limiter, EQ or time warping was applied. Earlier FORGE knob
 positions were not independently verified. Listening sign-off is open.
+
+[Phase I measurements and regression decisions](SCIENCE.md)
+[Phase J model refinement and tradeoffs](REFINEMENT.md)
