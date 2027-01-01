@@ -2,7 +2,7 @@
 
 A free guitar workstation for Windows x64. Build custom signal chains, load your favorite plugins, explore amplifier captures, practice and record. Run RigX standalone or as a VST3 effect in your DAW. No subscriptions.
 
-**RigX v0.9.81** adds HALO vintage modulation to the Mod library. Check **Settings → About** for the version and format.
+**RigX v0.9.82 development build** updates HALO with a four-stage optical Uni-Vibe and a reconstructed Optical Tremolo. Check **Settings → About** for the version and format.
 
 **Factory tones** — All 25 factory rigs use five Amalgam Audio amp-and-cab captures. Download them separately using the [capture setup guide](assets/starter_pack/Factory/README.md). The native effects work without these downloads.
 
@@ -262,6 +262,16 @@ Find the outputs under `build-release/RigX_artefacts/Release/` in `Standalone/Ri
 The [portable C++20 spatial library](source/dsp/spatial/README.md) includes independent build instructions. See the [manifest schema](docs/MANIFEST_SCHEMA.md) for effect descriptors.
 
 ## Changelog
+
+### v0.9.82-E - HALO Optical Tremolo development build
+
+Optical Tremolo now models neon switching, photocell recovery and a variable shunt. Try Sine at 4 Hz, 65% Depth and 100% Mix. See the [model assumptions and validation](docs/dsp/halo/TREMOLO.md).
+
+### v0.9.82-D - HALO Uni-Vibe development build
+
+HALO now uses four distinct optical responses, frequency-prewarped phase stages and asymmetric saturation. Select **Mod / HALO / Uni-Vibe**. Start with Midnight Swirl and compare Chorus with Vibrato at 100% Mix. Depth controls motion. To hear the dry guitar, turn Mix down.
+
+Existing settings recall unchanged, but presets using Uni-Vibe will sound different. The [engineering report](docs/dsp/halo/IMPLEMENTATION.md) describes the simulation checks, estimated optical and saturation parameters and remaining listening work. This build has not been calibrated against a physical pedal.
 
 ### v0.9.81 - HALO vintage modulation
 

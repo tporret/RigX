@@ -612,7 +612,7 @@ struct SpatialNode final : SlotProcess
     double tailSeconds() const noexcept override
     {
         // GraphEngine accounts for automated freeze and smear at query time.
-        if constexpr (Offset==haloStart) return .25;
+        if constexpr (Offset==haloStart) return 4.; // Dark stage two RC decay, including automated entry.
         else if constexpr (Offset==powerAmpStart) return 0.5;
         else if constexpr (Offset==97) return 240.;
         else if constexpr (Offset==72) return 160.;

@@ -505,3 +505,40 @@ for improved load agreement and elimination of observed period-two behavior.
 The 48 kHz/64 isolated median was 31.2 µs vs 29.9 µs in A, an indicative
 comparison across runs. The separate whole-rig probe recorded 452.5 µs at
 96 kHz/32, over 333.3 µs at the block 600 NAM reload. Keep the B issue open.
+
+## 2026-12-31 | 0.9.82-A HALO source audit and baseline
+
+Adopt the [analog engineering standard](dsp/ENGINEERING_STANDARD.md) and
+[measurement protocol](dsp/VALIDATION_STANDARD.md). The [source audit](dsp/halo/RESEARCH.md)
+identifies a 1000-fold discrepancy in the third phasing capacitor.
+The [baseline and procedure](dsp/halo/VALIDATION.md) preserve the prior
+carrier, phase and gain behavior for review before any model change.
+Production DSP and latency are unchanged. LTspice passed the desktop divider check. Restricted runner execution remains open.
+
+## 2026-12-31 | 0.9.82-B Uni-Vibe reconstruction
+
+The [fixed-light bridge and simulation record](dsp/halo/CIRCUITS.md) covers
+four phase stages, two capacitor interpretations and independent resistance
+test cases. Desktop LTspice agreed with the equations at all 4,025 complex
+response points. Retain the 470 pF DAFx reference. No production changes.
+The optical trajectories and physical pedal response remain unvalidated.
+
+## 2026-12-31 | 0.9.82-C HALO optical dynamics
+
+[Model, estimates and transient comparison](dsp/halo/OPTICS.md). The offline
+C++ bank agrees with a behavioral LTspice reference within 0.038% resistance
+error across five rates. The Phase B bridge passed 1,920 snapshots. Release
+CTest passed 96/96. Dynamic hardware calibration and production integration
+remain open. Production DSP, CPU and latency are unchanged.
+
+## 2026-12-31 | 0.9.82-D Uni-Vibe integration
+
+[Implementation, measurements and open risks](dsp/halo/IMPLEMENTATION.md).
+The live HALO node uses the Phase B bridge and Phase C optical model.
+98/98 Release tests passed. Fixed delay remains zero. HALO tail allowance
+is four seconds. Keep high-rate CPU optimization and listening review open.
+
+
+## 2026-12-31 - HALO 0.9.82-E
+
+[Optical Tremolo](dsp/halo/TREMOLO.md) passed the behavioral LTspice comparison across five sample rates and all 99 Release tests passed. Hardware calibration remains open.

@@ -1286,6 +1286,8 @@ int nativeStateTest()
     juce::AudioBuffer<float> silence(2, 37);
     for (const auto& effect : rigx::nativeEffects)
     {
+        if(effect.type==rigx::BuiltInType::halo)
+            controls.spatial.set(rigx::haloStart,.75f);
         auto node = rigx::makeNativeEffect(effect.type, controls);
         for (double rate : { 44100., 96000. })
         {
@@ -1293,6 +1295,11 @@ int nativeStateTest()
             silence.clear();
             if (! allocationChecked([&] { node->process(silence); }) || silence.getMagnitude(0, 37) != 0)
                 return 1;
+            if(effect.type==rigx::BuiltInType::halo) {
+                silence.setSample(0,0,.8f);
+                if(!allocationChecked([&]{ node->process(silence); }) ||
+                   silence.getMagnitude(0,37)==0 || node->latencySamples()!=0) return 88;
+            }
         }
     }
     RigXAudioProcessor processor;

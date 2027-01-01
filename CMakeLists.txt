@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(RigX VERSION 0.9.81 LANGUAGES CXX)
+project(RigX VERSION 0.9.82 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -135,6 +135,38 @@ target_link_libraries(RigX PRIVATE RigXProfiles RigXSpatial RigXSpectral
 option(RIGX_BUILD_TESTS "Build RigX unit tests" ON)
 if (RIGX_BUILD_TESTS)
     enable_testing()
+    find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXHaloCircuit COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/test_reference.py")
+    endif()
+    add_executable(RigXHaloOptics tests/HaloOpticsTests.cpp)
+    add_test(NAME RigXHaloOptics COMMAND RigXHaloOptics
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/OPTICS_TRANSIENT.csv"
+        "${CMAKE_CURRENT_BINARY_DIR}/halo-optics-$<CONFIG>.csv")
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXHaloOpticalSweep COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/optical_sweep.py"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-optics-$<CONFIG>.csv"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-sweep-$<CONFIG>.csv")
+        set_tests_properties(RigXHaloOptics PROPERTIES FIXTURES_SETUP HaloTrajectory)
+        set_tests_properties(RigXHaloOpticalSweep PROPERTIES FIXTURES_REQUIRED HaloTrajectory)
+    endif()
+    add_executable(RigXUniVibeTests tests/UniVibeTests.cpp)
+    add_test(NAME RigXUniVibe COMMAND RigXUniVibeTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/LTSPICE_AC.csv")
+    add_executable(RigXOpticalTests tests/OpticalTests.cpp)
+    add_test(NAME RigXOpticalTremolo COMMAND RigXOpticalTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/TREMOLO_TRANSIENT.csv")
+    add_executable(RigXHaloBench tools/dsp/HaloBench.cpp)
+    add_test(NAME RigXHaloMeasurements COMMAND RigXHaloBench "${CMAKE_CURRENT_BINARY_DIR}/halo-$<CONFIG>.csv")
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXUniVibeRates COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/check_rates.py"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-$<CONFIG>.csv")
+        set_tests_properties(RigXHaloMeasurements PROPERTIES FIXTURES_SETUP HaloAudio)
+        set_tests_properties(RigXUniVibeRates PROPERTIES FIXTURES_REQUIRED HaloAudio)
+    endif()
     add_executable(RigXHaloTests tests/HaloTests.cpp)
     add_test(NAME RigXHalo COMMAND RigXHaloTests)
     add_executable(RigXSpectralTests tests/SpectralTests.cpp)

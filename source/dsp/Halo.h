@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include "halo/UniVibe.h"
+#include "halo/OpticalTremolo.h"
 
 namespace rigx {
 namespace halo {
@@ -47,18 +49,6 @@ struct ModLFO {
         }
     }
 };
-struct Lamp {
-    float light=0, rise=0, fall=0, strike=0;
-    void prepare(double sr,double attack,double release,float threshold) noexcept {
-        rise=float(-std::expm1(-1/(sr*attack)));
-        fall=float(-std::expm1(-1/(sr*release)));
-        strike=threshold;
-    }
-    float tick(float v) noexcept {
-        float target=std::max(0.f,(.5f+.5f*v-strike)/(1-strike));
-        return light=clean(light+(target-light)*(target>light?rise:fall));
-    }
-};
 // Trapezoid-integrated one-pole. The residual high band sums exactly with low.
 struct Pole {
     float z=0;
@@ -70,11 +60,11 @@ struct Pole {
     }
 };
 struct TremoloCore {
-    Lamp neon;
+    OpticalTremolo neon;
     Pole split[2];
     float envelope=0, release=0;
     void prepare(double sr) noexcept {
-        neon.prepare(sr,.002,.028,.38f);
+        neon.prepare(sr);
         release=float(std::exp(-1/(.055*sr)));
     }
     void follow(float peak) noexcept { envelope=clean(std::max(peak,envelope*release)); }
@@ -82,26 +72,6 @@ struct TremoloCore {
         float drive=.5f+.5f*v;
         float gain=1-depth*drive*(.8f+.2f*drive)/(1+.12f*envelope);
         return x*gain/(1+depth*(.045f*envelope+.06f*x*x));
-    }
-};
-struct UniVibeCore {
-    Pole stage[2][4];
-    Lamp bulb;
-    float coeff[4]{};
-    void prepare(double sr) noexcept { bulb.prepare(sr,.009,.047,.08f); }
-    void tune(float v,float depth,double sr) noexcept {
-        constexpr double cap[]={15e-9,220e-9,470e-9,4.7e-9};
-        double resistance=24000*std::exp2((.5-bulb.tick(v))*depth*5);
-        for(int i=0;i<4;++i)
-            coeff[i]=float(1/(1+2*sr*resistance*cap[i]));
-    }
-    float tick(int c,float x) noexcept {
-        for(int i=0;i<4;++i) {
-            float low=stage[c][i].low(x,coeff[i]);
-            // Unequal emitter and collector paths give a shallow shelf per stage.
-            x=.99f*low-.945f*(x-low);
-        }
-        return clean(x);
     }
 };
 struct AutoPanCore {
@@ -175,15 +145,22 @@ struct Halo {
             first=false;
             float x[]={clean(left[i]),clean(right[i])};
             trem.follow(std::max(std::abs(x[0]),std::abs(x[1])));
-            float optical=1-depth*trem.neon.tick(v);
-            vibe.tune(v,depth,sr);
+            float optical=trem.neon.tick(v,depth);
+            const bool runVibe=weights[3]>1.e-8f;
+            if(runVibe) vibe.tune(v,depth);
+            else vibe.active=false;
+            // Equal-power fade between Chorus and Vibrato. Compensate for
+            // the wet signal common to both endpoints to avoid a level bump.
+            const float angle=float(tau*.25)*blend;
+            const float chorus=std::cos(angle), vibrato=std::sin(angle);
+            const float dryShare=.5f*chorus/(chorus+vibrato);
             float pan[2];
             AutoPanCore::gains(q*depth,law,pan[0],pan[1]);
             for(int c=0;c<2;++c) {
                 float dry=x[c], low=trem.split[c].low(dry,cross);
                 float harmonic=dry-depth*.5f*(dry+v*(2*low-dry));
-                float shifted=vibe.tick(c,dry);
-                float swirl=std::lerp(dry,shifted,.5f+.5f*blend);
+                float shifted=runVibe ? vibe.tick(c,dry) : 0.f;
+                float swirl=std::lerp(shifted,dry,dryShare);
                 float y=weights[0]*dry*optical+weights[1]*trem.bias(dry,v,depth)
                        +weights[2]*harmonic+weights[3]*swirl+weights[4]*dry*pan[c];
                 (c?right:left)[i]=clean(std::lerp(dry,y,mix));
