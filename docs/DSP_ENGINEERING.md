@@ -542,3 +542,44 @@ is four seconds. Keep high-rate CPU optimization and listening review open.
 ## 2026-12-31 - HALO 0.9.82-E
 
 [Optical Tremolo](dsp/halo/TREMOLO.md) passed the behavioral LTspice comparison across five sample rates and all 99 Release tests passed. Hardware calibration remains open.
+
+## 2026-12-31 - HALO 0.9.82-F
+
+[Tube Bias Tremolo](dsp/halo/BIAS.md) uses an analytical push-pull transfer
+and a common grid lag. A 501-point LTspice fixture checks three drive
+levels at five sample rates. The tube parameters are extrapolated from
+a lower-voltage data sheet operating point. Hardware calibration remains open.
+
+## 2026-12-31 - HALO 0.9.82-G
+
+[Harmonic Tremolo](dsp/halo/HARMONIC.md) models the loaded 6G4-A
+frequency split. LTspice checks both branches and their sum and
+difference. HALO applies its own carrier compensation and depth law.
+
+## 2026-12-31 - HALO 0.9.82-H
+
+[Stereo Auto-Pan and shared modulation](dsp/halo/PAN.md) covers unequal
+stereo, partial Mix, transport changes, tap boundaries and expression.
+The new equations supersede the Phase A pan analysis for this build.
+
+## 2026-12-31 - HALO 0.9.82-I
+
+[Qualification procedure](dsp/halo/QUALIFICATION.md) and
+[measurement report](dsp/halo/qualification/HALO-0.9.82-I.html).
+The regression baseline preserves Phase H voicing. Review true peak,
+high-frequency foldback and short-buffer timing before release.
+
+## 2026-12-31 - HALO 0.9.82-J
+
+[Optimization record](dsp/halo/OPTIMIZATION.md). The Phase I data remain
+available as an independent reference. Regression now checks the current
+outputs and requires fold reduction, normalized response and harmonic
+continuity against the Phase I measurements.
+
+## 2026-12-31 - HALO 0.9.82-K
+
+Accepted the Phase J voicing for development after the owner's Uni-Vibe
+listening review. All 106 Release tests passed. The [sign-off](dsp/halo/SIGNOFF.md)
+records compatibility, the frozen reference set and unresolved risks.
+Use the [family standard](dsp/STANDARD.md) for FORGE and later families.
+Public release remains deferred.

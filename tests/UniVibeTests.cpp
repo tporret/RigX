@@ -43,7 +43,7 @@ void reference(const char* path,int sr) {
         for(int k=0;k<4;++k) {
             Z h=1;
             for(int i=0;i<4;++i) {
-                h*=stageResponse(i,r[k][i],sr*V::substeps,f);
+                h*=stageResponse(i,r[k][i],sr*V::steps(sr),f);
                 if(node!=names[k]+std::to_string(i+1)) continue;
                 const Z ratio=h/Z(re,im);
                 gain=std::max(gain,std::abs(20*std::log10(std::abs(ratio))));

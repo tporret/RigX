@@ -137,6 +137,8 @@ if (RIGX_BUILD_TESTS)
     enable_testing()
     find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXHaloBaseline COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/verify_baseline.py")
         add_test(NAME RigXHaloCircuit COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/test_reference.py")
     endif()
@@ -155,6 +157,14 @@ if (RIGX_BUILD_TESTS)
     add_executable(RigXUniVibeTests tests/UniVibeTests.cpp)
     add_test(NAME RigXUniVibe COMMAND RigXUniVibeTests
         "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/LTSPICE_AC.csv")
+    add_executable(RigXModulationTests tests/ModulationTests.cpp)
+    add_test(NAME RigXHaloModulation COMMAND RigXModulationTests)
+    add_executable(RigXHarmonicTests tests/HarmonicTests.cpp)
+    add_test(NAME RigXHarmonicTremolo COMMAND RigXHarmonicTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/HARMONIC_AC.csv")
+    add_executable(RigXBiasTests tests/BiasTests.cpp)
+    add_test(NAME RigXBiasTremolo COMMAND RigXBiasTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/BIAS_TRANSIENT.csv")
     add_executable(RigXOpticalTests tests/OpticalTests.cpp)
     add_test(NAME RigXOpticalTremolo COMMAND RigXOpticalTests
         "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/TREMOLO_TRANSIENT.csv")
@@ -166,6 +176,18 @@ if (RIGX_BUILD_TESTS)
             "${CMAKE_CURRENT_BINARY_DIR}/halo-$<CONFIG>.csv")
         set_tests_properties(RigXHaloMeasurements PROPERTIES FIXTURES_SETUP HaloAudio)
         set_tests_properties(RigXUniVibeRates PROPERTIES FIXTURES_REQUIRED HaloAudio)
+    endif()
+    add_executable(RigXHaloQualification tests/HaloQualification.cpp)
+    add_test(NAME RigXHaloQualification COMMAND RigXHaloQualification)
+    add_executable(RigXHaloScience tools/dsp/HaloScience.cpp)
+    add_test(NAME RigXHaloScience COMMAND RigXHaloScience "${CMAKE_CURRENT_BINARY_DIR}/science-$<CONFIG>")
+    if(Python3_Interpreter_FOUND)
+        set_tests_properties(RigXHaloScience PROPERTIES FIXTURES_SETUP HaloScience)
+        add_test(NAME RigXHaloRegression COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/regression.py"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-$<CONFIG>.csv"
+            "${CMAKE_CURRENT_BINARY_DIR}/science-$<CONFIG>")
+        set_tests_properties(RigXHaloRegression PROPERTIES FIXTURES_REQUIRED "HaloAudio;HaloScience")
     endif()
     add_executable(RigXHaloTests tests/HaloTests.cpp)
     add_test(NAME RigXHalo COMMAND RigXHaloTests)

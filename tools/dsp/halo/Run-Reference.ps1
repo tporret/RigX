@@ -1,5 +1,5 @@
 param([int]$TimeoutSeconds=30,
-      [ValidateSet('univibe','optics','tremolo')][string]$Deck='univibe')
+      [ValidateSet('univibe','optics','tremolo','bias','harmonic')][string]$Deck='univibe')
 $ErrorActionPreference='Stop'
 $exe=@("$env:ProgramFiles\ADI\LTspice\LTspice.exe","$env:LOCALAPPDATA\Programs\ADI\LTspice\LTspice.exe") |
     Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1

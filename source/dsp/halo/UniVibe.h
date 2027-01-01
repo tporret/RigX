@@ -5,7 +5,12 @@
 namespace rigx::halo {
 // Fixed-light transfer and source data: docs/dsp/halo/CIRCUITS.md.
 struct UniVibeCore {
-    static constexpr int substeps=4;
+    // Keep the bridge at 176.4-192 kHz on the supported rate families.
+    static constexpr int steps(double sr) noexcept {
+        return sr>=176400 ? 1 : sr>=88200 ? 2 : 4;
+    }
+    int substeps=4;
+    double driveStep=0, residualStep=0;
     static constexpr double pi=std::numbers::pi;
     struct Stage {
         double cp, alpha, beta;
@@ -41,16 +46,14 @@ struct UniVibeCore {
         return t/(drive*(1+bias*t));
     }
     struct Residual {
-        double history[2][substeps]{};
-        double tick(double x,int slot) noexcept {
-            double correction=flush(saturate(x)-x);
-            for(auto& pass:history) {
-                pass[slot]=correction;
-                double total=0;
-                for(double value:pass) total+=value;
-                correction=flush(total/substeps);
-            }
-            return x+correction;
+        double a=0,b=0,output=0;
+        double tick(double x,double drive,double post) noexcept {
+            // Band-limit only the nonlinear difference. The full-band
+            // feedthrough retains the bridge phase and small-signal slope.
+            a=flush(a+drive*(x-a));
+            b=flush(b+drive*(a-b));
+            output=flush(output+post*(saturate(b)-b-output));
+            return x+output;
         }
     };
     struct Channel {
@@ -63,7 +66,10 @@ struct UniVibeCore {
     bool active=false;
 
     void prepare(double sr) noexcept {
+        substeps=steps(sr);
         internalRate=sr*substeps;
+        driveStep=-std::expm1(-2*pi*7600/internalRate);
+        residualStep=-std::expm1(-2*pi*12000/internalRate);
         dcStep=-std::expm1(-2*pi*1.5/sr);
         opticsBank.prepare(sr);
         active=false;
@@ -98,22 +104,24 @@ struct UniVibeCore {
             },
         };
         const auto& table=kernels[internalRate>46000*substeps ? 1 : 0];
-        for(int i=9;i>0;--i) ch.history[i]=ch.history[i-1];
-        ch.history[0]=input;
+        if(substeps>1) {
+            for(int i=9;i>0;--i) ch.history[i]=ch.history[i-1];
+            ch.history[0]=input;
+        }
         // Prevent fractional-delay extrapolation from magnifying hot impulses.
         double peak=0;
-        for(double x:ch.history) peak=std::max(peak,std::abs(x));
+        if(substeps>1) for(double x:ch.history) peak=std::max(peak,std::abs(x));
         const double linear=std::clamp(peak-1.,0.,1.);
         for(int n=1;n<=substeps;++n) {
             y=input;
             if(n<substeps) {
                 y=0;
-                for(int j=0;j<10;++j) y+=table[n-1][j]*ch.history[j];
+                for(int j=0;j<10;++j) y+=table[n*(4/substeps)-1][j]*ch.history[j];
                 const double line=std::lerp(ch.history[1],ch.history[0],double(n)/substeps);
                 y=std::lerp(y,line,std::max(linear,std::clamp(std::abs(y)-1.,0.,1.)));
             }
             for(int i=0;i<4;++i) {
-                const double driven=ch.clip[i].tick(y,n-1);
+                const double driven=ch.clip[i].tick(y,driveStep,residualStep);
                 y=ch.bridge[i].tick(driven,g[i],stages[i]);
             }
         }

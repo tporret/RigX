@@ -1,0 +1,17 @@
+6G4-A reduced split network, driven at the junction after the 50n coupler
+Vin input 0 AC 1
+Ch input treble 250p
+Rhg treble 0 1Meg
+Rhm treble 0 1Meg
+Rb input tap 220k
+Cs tap 0 10n
+Cb tap bass 5n
+Rbg bass 0 1Meg
+Rbm bass 0 1Meg
+* Equal mixer weights. Remove common inversion and gain.
+Es sum bass treble 0 1
+Ed diff bass treble 0 -1
+.save V(bass) V(treble) V(sum) V(diff)
+.options plotwinsize=0 numdgt=15
+.ac dec 40 10 100k
+.end

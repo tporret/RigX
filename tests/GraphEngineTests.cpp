@@ -1276,11 +1276,45 @@ int nativeStateTest()
             midi.clear();
         }
         if(graph.spatialHost[0][haloStart+12]->getValue()<.99f) return 84;
+        // HALO 0.9.81 host contract. Use non-default values in both serializers.
+        constexpr const char* keys[]={"mode","vibe","cross","pan","rate","wave","clock",
+                                    "division","tap","depth","mix","target","expression","heel","toe"};
+        constexpr float values[]={.75f,1,.375f,1,.32f,.5f,1,.625f,1,.85f,.72f,2.f/3,1,.84f,.16f};
+        static_assert(std::size(keys)==std::size(values) && haloStart+std::size(keys)==spatialCount);
+        auto matches=[&] {
+            for(size_t i=0;i<std::size(keys);++i)
+                if(std::abs(graph.spatialHost[0][haloStart+i]->getValue()-values[i])>1.e-6f)
+                    return false;
+            return true;
+        };
+        for(size_t i=0;i<std::size(keys);++i) {
+            auto* param=dynamic_cast<juce::AudioProcessorParameterWithID*>(graph.spatialHost[0][haloStart+i]);
+            if(!param || param->paramID!=juce::String("slot1.halo.")+keys[i]) return 88;
+            param->setValueNotifyingHost(values[i]);
+        }
+        if(!matches()) return 89;
+        juce::TemporaryFile haloFile(".rigx");
+        if(!loaded(RigSerializer::save(haloFile.getFile(),graph))) return 90;
+        auto clearControls=[&] {
+            graph.midiLearn.remove(id);
+            for(size_t i=0;i<std::size(keys);++i)
+                graph.spatialHost[0][haloStart+i]->setValueNotifyingHost(0);
+        };
+        clearControls();
+        if(!loaded(RigSerializer::restore(juce::JSON::parse(haloFile.getFile()),graph))
+           || !matches() || !graph.midiLearn.find(id)) return 91;
         juce::MemoryBlock saved;
         plugin.getStateInformation(saved);
-        mode->setValueNotifyingHost(0);
+        clearControls();
         plugin.setStateInformation(saved.getData(),int(saved.getSize()));
-        if(mode->getValue()!=.75f || !graph.midiLearn.find(id)) return 85;
+        if(!matches() || !graph.midiLearn.find(id)) return 85;
+        midi.addEvent(juce::MidiMessage::controllerEvent(1,11,0),0);
+        for(int n=0;n<40;++n) {
+            audio.clear();
+            plugin.processBlock(audio,midi);
+            midi.clear();
+        }
+        if(graph.spatialHost[0][haloStart+12]->getValue()>.01f) return 92;
     }
     rigx::NativeSettings controls;
     juce::AudioBuffer<float> silence(2, 37);

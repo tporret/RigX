@@ -4,10 +4,12 @@
 #include <chrono>
 #include <cstdio>
 
-int main() {
+int main(int argc,char**) {
     using Clock=std::chrono::steady_clock;
-    std::puts("sample_rate,block,mode,median_us,p95_us,max_us,median_budget_pct,checksum");
-    for(int sr:{48000,96000,192000}) for(int block:{32,128}) for(int mode:{0,3}) {
+    std::puts("sample_rate,block,mode,median_us,p95_us,p99_us,max_us,median_budget_pct,checksum");
+    for(int sr:{48000,96000,192000}) for(int block:{32,128}) for(int mode:{0,1,2,3,4}) {
+        // With an argument, isolate the shortest 192 kHz Uni-Vibe deadline.
+        if(argc>1 && (sr!=192000 || block!=32 || mode!=3)) continue;
         rigx::Halo h;
         h.prepare(sr,block);
         rigx::Halo::Params p;
@@ -27,7 +29,7 @@ int main() {
             checksum+=left[(n+200)%block]+right[(n+205)%block];
         }
         std::sort(elapsed.begin(),elapsed.end());
-        std::printf("%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.6f\n",sr,block,mode,elapsed[1000],
-                    elapsed[1900],elapsed.back(),elapsed[1000]*sr/(block*10000.),checksum);
+        std::printf("%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.6f\n",sr,block,mode,elapsed[1000],
+                    elapsed[1900],elapsed[1980],elapsed.back(),elapsed[1000]*sr/(block*10000.),checksum);
     }
 }

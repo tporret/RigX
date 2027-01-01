@@ -2,7 +2,7 @@
 
 A free guitar workstation for Windows x64. Build custom signal chains, load your favorite plugins, explore amplifier captures, practice and record. Run RigX standalone or as a VST3 effect in your DAW. No subscriptions.
 
-**RigX v0.9.82 development build** updates HALO with a four-stage optical Uni-Vibe and a reconstructed Optical Tremolo. Check **Settings → About** for the version and format.
+**RigX v0.9.82 development build** updates HALO with a four-stage optical Uni-Vibe and reconstructed Optical, Tube Bias and Harmonic tremolos, plus stereo Auto-Pan and a shared modulation clock. Check **Settings → About** for the version and format.
 
 **Factory tones** — All 25 factory rigs use five Amalgam Audio amp-and-cab captures. Download them separately using the [capture setup guide](assets/starter_pack/Factory/README.md). The native effects work without these downloads.
 
@@ -262,6 +262,43 @@ Find the outputs under `build-release/RigX_artefacts/Release/` in `Standalone/Ri
 The [portable C++20 spatial library](source/dsp/spatial/README.md) includes independent build instructions. See the [manifest schema](docs/MANIFEST_SCHEMA.md) for effect descriptors.
 
 ## Changelog
+
+### v0.9.82-K - HALO development sign-off
+
+HALO is the first reference for the [native DSP engineering standard](docs/dsp/STANDARD.md).
+See the [sign-off and open engineering items](docs/dsp/halo/SIGNOFF.md)
+for compatibility, regression results and remaining release checks.
+
+### v0.9.82-J - HALO headroom, alias suppression and performance
+
+Existing presets with Uni-Vibe will play quieter. The Chorus wet path is
+trimmed by 5.19 dB and Vibrato by 8.52 dB. HALO now limits high-frequency
+drive in the nonlinear stages and uses fewer internal steps at high sample
+rates. See the [measurements and listening notes](docs/dsp/halo/OPTIMIZATION.md).
+
+### v0.9.82-I - HALO scientific measurement and regression testing
+
+Adds automated buffer, clock, real-time and spectral checks.
+See the [qualification record](docs/dsp/halo/QUALIFICATION.md) for
+measurements and remaining headroom, aliasing and timing concerns.
+
+### v0.9.82-H - HALO Stereo Auto-Pan and shared modulation engine
+
+Mono-safe now preserves the stereo sum even with different inputs.
+Power keeps movement level on equal inputs at partial Mix. Leave headroom
+for hard pans. See [pan laws, listening settings and clock tests](docs/dsp/halo/PAN.md).
+
+### v0.9.82-G - HALO Harmonic Tremolo development build
+
+Harmonic now uses the Super 6G4-A bass and treble networks with opposing
+modulation. Try Sine at 4 Hz, 65% Depth, 650 Hz Crossover and 100% Mix.
+See the [filter measurements and voicing choices](docs/dsp/halo/HARMONIC.md).
+
+### v0.9.82-F - HALO Tube Bias Tremolo development build
+
+Tube Bias now models a pair of 6V6s with a shared moving grid bias.
+Try Sine at 4 Hz, 65% Depth and 100% Mix. Raise Depth to hear the
+stronger effect near cutoff. See the [circuit assumptions and tests](docs/dsp/halo/BIAS.md).
 
 ### v0.9.82-E - HALO Optical Tremolo development build
 
