@@ -52,6 +52,9 @@ Place place(rigx::BuiltInType type, const juce::String& label)
             return { any({ "Input tap", "Stereo link", "RMS" }) ? "Detector" : "Envelope", label };
         case T::nam:
         case T::aidax:
+            if(label=="DC Block") return {"Output",label};
+            if(label=="Input Cal" || label=="Send Ref" || label=="Output Mode") return {"Calibration",label};
+            if(label=="Channels") return {"Routing",label};
             if (label == "Gate")
                 return { "Gate", "Enable" };
             return { any({ "Low", "High" }) ? "Tone" : "Gain", label };
@@ -181,6 +184,7 @@ struct BlockFaceplateView::Dial final : juce::Component
         if (param.type == "toggle")
         {
             addAndMakeVisible(button);
+            if(param.id=="DC Block") button.setTooltip("Remove DC after the capture with a 5 Hz high-pass. Off preserves the original signal.");
             button.setName(param.label);
             button.setTitle(param.label);
             button.setClickingTogglesState(true);
@@ -229,6 +233,12 @@ struct BlockFaceplateView::Dial final : juce::Component
         {
             addAndMakeVisible(menu);
             menu.setName(param.label);
+            if(param.id=="inputReference")
+                menu.setTooltip("Metadata uses the capture input level when present. Manual uses Send Ref. Off disables correction. Legacy recalls older rigs.");
+            if(param.id=="outputReference")
+                menu.setTooltip("Raw preserves the model level. Calibrated matches the interface reference. Normalized targets -18 dB using stored loudness.");
+            if(param.id=="channelMode")
+                menu.setTooltip("Mono Sum averages L/R. Left or Right drives both outputs. Dual Mono uses independent capture states.");
             if(panel.panelType==rigx::BuiltInType::silence && param.id=="engine")
                 menu.setTooltip("Spectral adds 1024 samples. HUSH Live adds none. Switching clears the learned profile.");
             menu.setTitle(param.label);

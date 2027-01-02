@@ -265,3 +265,178 @@ int phaseTests(const char* path) try {
     std::cerr<<e.what()<<std::endl;
     return 1;
 }
+
+namespace {
+constexpr int warm=4096, signalFrames=8192;
+float stimulus(int frame,int channel) {
+    return input(frame-warm,channel);
+}
+void installFoundry(GraphEngine& g,size_t slot,const juce::File& file) {
+    g.models[slot].inputRef=InputReference::off;
+    g.models[slot].route=CaptureRoute::dual;
+    require(g.selectBuiltIn(slot,BuiltInType::nam,file).wasOk(),"queue FOUNDRY");
+    for(int k=0;k<15000;++k) {
+        if(auto done=g.modelLoadResult(slot)) {
+            require(done->wasOk(),"load FOUNDRY");
+            return;
+        }
+        juce::Thread::sleep(1);
+    }
+    throw std::runtime_error("FOUNDRY timeout");
+}
+struct Reference {
+    int delay=0;
+    Audio y{2,signalFrames};
+    explicit Reference(int rate,const std::filesystem::path& model=RIGX_A2_FILE) {
+        for(int ch=0;ch<2;++ch) {
+            auto ref=loadCapture(model,true,rate,512);
+            delay=ref->latency;
+            float x[512]{};
+            for(int t=0;t<signalFrames;t+=512) {
+                for(int j=0;j<512;++j) x[j]=stimulus(t+j,ch);
+                ref->render(x,y.getWritePointer(ch,t),512);
+            }
+        }
+        require(y.getMagnitude(warm,signalFrames-warm)>.00001f,"silent A2 reference");
+    }
+};
+void foundryCase(std::ostream& report,int rate,int layout,const Reference& ref,bool twins=false) {
+    RigXAudioProcessor proc;
+    proc.setRateAndBufferSizeDetails(rate,2048);
+    proc.prepareToPlay(rate,2048);
+    auto& graph=proc.getGraphEngine();
+    require(graph.setTemplate(layout).wasOk(),"select routing template");
+    if(layout==8 && rate==44100) {
+        while(graph.routing().count<64)
+            require(graph.resizeSection(graph.routing().count%10,1).wasOk(),"expand routing");
+    }
+    auto section=[&](size_t i){return graph.routing().sections.at(i).start;};
+    const bool nested=layout==RoutingPlan::nested, cascade=layout==RoutingPlan::cascade;
+    const auto slot=section(nested?3:layout==1?0:1);
+    const int outer=nested?ref.delay+73:0;
+    const int second=cascade?97:0;
+    if(nested) require(graph.replaceSlot(section(1),std::make_unique<Delay>(outer)),"outer delay");
+    if(cascade) require(graph.replaceSlot(section(5),std::make_unique<Delay>(second)),"second delay");
+    if(twins) {
+        installFoundry(graph,section(2),juce::File(RIGX_A2_FILE));
+        graph.paths[1].invert=true;
+    }
+    installFoundry(graph,slot,juce::File(RIGX_A2_FILE));
+    const int latency=std::max(outer,ref.delay)+second;
+    require(proc.getLatencySamples()==latency && graph.getLatencySamples()==latency,"wrong A2 PDC");
+    const double weight=nested?.25:cascade?.5:1./layout;
+    Audio storage(2,2048);
+    juce::MidiBuffer midi;
+    constexpr int sizes[]={2048,1,16,32,64,128,256,512,1024,15};
+    float error=0,peak=0,dryError=0;
+    int arrival=-1;
+    for(int pass=0;pass<(twins?1:2);++pass) {
+        if(pass) require(graph.setSlotBypassed(slot,true),"bypass");
+        for(int t=0,k=0;t<signalFrames;++k) {
+            int n=std::min(signalFrames-t,sizes[k%10]);
+            Audio chunk(storage.getArrayOfWritePointers(),2,n);
+            for(int ch=0;ch<2;++ch) for(int j=0;j<n;++j)
+                chunk.setSample(ch,j,stimulus(t+j,ch));
+            if(!pass && !t) proc.processBlock(chunk,midi);
+            else checked([&]{proc.processBlock(chunk,midi);});
+            for(int ch=0;ch<2;++ch) for(int j=0;j<n;++j) {
+                float y=chunk.getSample(ch,j);
+                require(std::isfinite(y),"nonfinite FOUNDRY output");
+                int f=t+j;
+                if(f<warm) continue;
+                float dry=stimulus(f-latency,ch);
+                if(pass) {
+                    if(ch==0 && arrival<0 && y>.45f) arrival=f-warm;
+                    dryError=std::max(dryError,std::abs(y-dry));
+                } else {
+                    float wet=ref.y.getSample(ch,f-latency+ref.delay);
+                    require(std::isfinite(wet),"invalid reference");
+                    float expected=twins?0.f:float(weight*wet+(1.-weight)*dry);
+                    error=std::max(error,std::abs(y-expected));
+                    peak=std::max(peak,std::abs(y));
+                }
+            }
+            t+=n;
+        }
+    }
+    report<<rate<<','<<layout<<','<<graph.routing().count<<','<<(twins?"null":"mix")<<','
+          <<ref.delay<<','<<latency<<','<<proc.getLatencySamples()<<','<<arrival<<','
+          <<error<<','<<dryError<<','<<peak<<','<<std::endl;
+    require(error<1.e-6f && (twins || peak>1.e-5f),"wet reference mismatch");
+    require(twins || (arrival==latency && dryError<1.e-6f),"dry bypass mismatch");
+    if(twins) require(graph.clearSlot(section(2)),"clear twin");
+    require(graph.clearSlot(slot) && proc.getLatencySamples()==outer+second,"remove capture PDC");
+}
+}
+namespace {
+void recalledPair(std::ostream& report,int rate,const Reference& a) {
+    juce::TemporaryFile file(".nam");
+    const auto model=file.getFile();
+    require(model.replaceWithText(R"({"version":"0.5.4","architecture":"LSTM",
+        "config":{"input_size":1,"hidden_size":1,"num_layers":1},
+        "weights":[0,0,0,0,1,0,0,0,20,-20,0,20,0,0,1,0],"sample_rate":44100})"),"write LSTM");
+    Reference b(rate,std::filesystem::path(model.getFullPathName().toWideCharPointer()));
+    juce::MemoryBlock saved;
+    {
+        RigXAudioProcessor original;
+        original.setRateAndBufferSizeDetails(rate,512);
+        original.prepareToPlay(rate,512);
+        auto& g=original.getGraphEngine();
+        installFoundry(g,g.routing().sections[1].start,juce::File(RIGX_A2_FILE));
+        installFoundry(g,g.routing().sections[2].start,model);
+        g.setMasterEnabled(true);
+        original.getStateInformation(saved);
+    }
+    require(saved.getSize()>0,"save pair");
+    RigXAudioProcessor proc;
+    proc.setRateAndBufferSizeDetails(rate,512);
+    proc.setStateInformation(saved.getData(),int(saved.getSize()));
+    proc.prepareToPlay(rate,512);
+    auto& g=proc.getGraphEngine();
+    const int latency=std::max(a.delay,b.delay)+128;
+    require(proc.recallNotice.isEmpty() && g.masterEnabled() &&
+            g.getLatencySamples()==latency && proc.getLatencySamples()==latency,"session latency");
+    Audio buffer(2,512);
+    juce::MidiBuffer midi;
+    float error=0,peak=0;
+    for(int t=0;t<signalFrames;t+=512) {
+        for(int ch=0;ch<2;++ch) for(int j=0;j<512;++j)
+            buffer.setSample(ch,j,stimulus(t+j,ch));
+        if(t==0) proc.processBlock(buffer,midi);
+        else checked([&]{proc.processBlock(buffer,midi);});
+        if(t<warm) continue;
+        for(int ch=0;ch<2;++ch) for(int j=0;j<512;++j) {
+            const int k=t+j-latency;
+            float target=.5f*(a.y.getSample(ch,k+a.delay)+b.y.getSample(ch,k+b.delay));
+            float value=buffer.getSample(ch,j);
+            require(std::isfinite(value) && std::isfinite(target),"recalled signal");
+            error=std::max(error,std::abs(value-target));
+            peak=std::max(peak,std::abs(value));
+        }
+    }
+    report<<rate<<",2,"<<g.routing().count<<",recall,"<<a.delay<<','<<latency<<','
+          <<proc.getLatencySamples()<<",-1,"<<error<<",,"<<peak<<','<<b.delay<<std::endl;
+    require(error<1.e-6f && peak>.01f,"recalled wet pair");
+    g.setMasterEnabled(false);
+    require(proc.getLatencySamples()==latency-128,"remove master PDC");
+    const auto longer=g.routing().sections[a.delay>b.delay?1:2].start;
+    require(g.clearSlot(longer) && proc.getLatencySamples()==std::min(a.delay,b.delay),"remove longer branch");
+}
+}
+int foundryRoutingTests(const char* path) try {
+    juce::ScopedNoDenormals guard;
+    std::ofstream out(path);
+    out.exceptions(std::ios::failbit|std::ios::badbit);
+    out<<std::setprecision(10)<<"host_hz,layout,slots,probe,model_delay,expected_delay,host_delay,bypass_arrival,max_error,dry_error,peak,second_model_delay\n";
+    for(int rate:{44100,48000,88200,96000,192000}) {
+        Reference ref(rate);
+        for(int layout=1;layout<=10;++layout) foundryCase(out,rate,layout,ref);
+        foundryCase(out,rate,2,ref,true);
+        recalledPair(out,rate,ref);
+    }
+    out.close();
+    return 0;
+} catch(const std::exception& e) {
+    std::cerr<<e.what()<<std::endl;
+    return 1;
+}

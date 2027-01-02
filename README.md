@@ -90,16 +90,30 @@ Native expression controls use a 20 ms ramp updated at most 64 samples apart. MI
 
 Run the MIDI checks with `ctest --test-dir build-release -C Release -R RigXMidi --output-on-failure`.
 
+## FOUNDRY capture changes
+
+When changing models in one slot, RigX prepares the replacement in the background. A newer request supersedes a pending selection. A failed manual load leaves the previous capture in place. Compatible equal-latency swaps blend over 10 ms. Changing the host sample rate can temporarily pass dry audio while RigX reloads the capture and updates delay compensation.
+
+DAW sessions retain unavailable captures and their settings. If the saved host rate still matches, RigX preserves a missing FOUNDRY slot's saved delay. Restore the original file and recall the session to recover the capture. See the [model lifecycle tests](docs/dsp/foundry/LIFECYCLE.md).
+
 ## NAM input calibration
+
+For the lowest monitoring delay, match the host rate to the capture's training rate. FOUNDRY and NAM Pedal convert fixed-rate models automatically. A 48 kHz model adds 130 samples at 44.1 kHz, zero conversion delay at 48 kHz and 258 samples at 96 kHz. Host compensation aligns playback paths. The conversion delay still applies to live monitoring. See the [rate measurements](docs/dsp/foundry/RATES.md).
 
 Select a loaded **NAM Capture Loader** block. In the calibration strip above the knobs, choose the exact interface and generation. Set the hardware to its instrument or Hi-Z input, minimum gain, without a pad or boost. In a DAW, place RigX first on an unprocessed input at unity gain.
 
-1. The dropdown sets **Interface**, the analog input level in dBu that reaches digital full scale. Existing rigs keep their stored setting. New slots default to +12 dBu. A capture without input calibration metadata also uses +12 dBu.
+1. The dropdown sets **Interface**, the analog input level in dBu that reaches digital full scale. Existing rigs keep their stored setting. New slots default to +12 dBu. New FOUNDRY slots skip input correction when the capture has no input reference. Legacy rigs retain the +12 dBu fallback.
 2. Turn the guitar volume up. Click **Check 10 s** and play the loudest chords and single notes you expect to use. The check measures ten seconds of incoming audio before any RigX blocks. It reports the larger left/right sample peak in dBFS, flags clipping and weak signals, and checks for a silent channel. If your DAW suspends processing, enable input monitoring or start playback.
-3. Leave normal guitar dynamics intact. The check does not normalize the DI or change gain. If the interface clip light comes on, correct it at the hardware and check again. NAM averages the stereo input, so a signal on just one side reaches the model about 6 dB lower than the same signal on both sides.
+3. Leave normal guitar dynamics intact. The check does not normalize the DI or change gain. If the interface clip light comes on, correct it at the hardware and check again. FOUNDRY defaults to **Mono Sum**. A signal on only one side reaches the model about 6 dB lower than the same signal on both sides. Choose **Mono Left** or **Mono Right** for a single source, or **Dual Mono** for independent processing of both channels. These choices operate on the signal reaching the slot. Select **Stereo** at the rig input to preserve separate inputs.
 4. For another interface or a known different gain setting, select **Manual** and adjust Interface. For example, adding exactly 6 dB of analog gain to a +16 dBu instrument input makes its effective reference +10 dBu. Playing alone cannot determine an unknown analog reference.
 
-RigX applies the interface reference minus the capture reference, plus the Input knob trim. The profile ID and numeric reference are saved per NAM slot in presets, snapshots and DAW state. The numeric value remains authoritative. The peak measurement is temporary.
+**Input Cal** defaults to **Metadata**. RigX applies the interface reference minus the capture reference, plus Input trim. Choose **Manual** and set **Send Ref** to the known capture send level in dBu to override the file. **Off** leaves only the trim. **Legacy** preserves the earlier reference limits and fallback.
+
+**Output Mode** defaults to **Raw**. **Calibrated** applies capture output dBu minus interface dBu. **Normalized** uses the stored loudness to target -18 dB. Missing output or loudness metadata falls back to Raw for that mode. Corrections are limited to +/-48 dB per stage. Check your output level before raising monitor volume. Changing output mode also changes how hard you drive FORGE.
+
+**DC Block** is off by default. Enable it for captures with a persistent DC offset. It applies a 5 Hz high-pass after the model with a 20 ms fade and no added latency. **OUT** in the calibration strip shows FOUNDRY's sample peak before slot bypass and downstream effects. Amber at 0 dBFS or above warns of high drive. Lower Output to reduce the level into FORGE without changing the model's input. The block preserves floating-point peaks above full scale. Check the final output meter separately.
+
+The profile ID and numeric reference are saved per NAM slot in presets, snapshots and DAW state. The numeric value remains authoritative. The peak measurement is temporary.
 
 | Instrument input | Reference at minimum gain |
 | --- | ---: |

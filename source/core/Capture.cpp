@@ -1,3 +1,4 @@
+#include "RateBridge.h"
 #include "Capture.h"
 #include <NAM/get_dsp.h>
 #include <RTNeural/RTNeural.h>
@@ -41,106 +42,7 @@ double aidaRate(const Json& data)
     return 48000.0;
 }
 
-// Causal windowed-sinc interpolation. Coefficients and mirrored history are
-// built once by the capture worker; the render path uses contiguous dot products.
-class RateFilter
-{
-public:
-    explicit RateFilter(double ratio)
-        : radius(int(std::ceil(32 / std::min(1.0, ratio)))),
-          length(2 * radius + 1), capacity(length + int(std::ceil(1 / ratio)) + 2),
-          history(2 * capacity), table((phases + 1) * length)
-    {
-        constexpr double pi = std::numbers::pi;
-        const double cutoff = 0.93 * std::min(1.0, ratio);
-        for (int p = 0; p <= phases; ++p)
-        {
-            auto* row = table.data() + p * length;
-            double sum = 0;
-            for (int k = 0; k < length; ++k)
-            {
-                const double x = k - radius - double(p) / phases;
-                const double a = pi * x / radius;
-                const double window = std::abs(x) >= radius ? 0 : 0.42 + 0.5 * std::cos(a) + 0.08 * std::cos(2 * a);
-                const double weight = window * (x == 0 ? cutoff : std::sin(pi * cutoff * x) / (pi * x));
-                row[k] = float(weight);
-                sum += weight;
-            }
-            for (int k = 0; k < length; ++k)
-                row[k] /= float(sum);
-        }
-    }
-
-    void push(float sample) noexcept
-    {
-        if (--head < 0)
-            head = capacity - 1;
-        history[head] = history[head + capacity] = sample;
-    }
-
-    float read(double lag) const noexcept
-    {
-        const int offset = int(lag);
-        const int phase = int((lag - offset) * phases + 0.5);
-        const auto* start = history.data() + head + offset;
-        return std::inner_product(start, start + length, table.data() + phase * length, 0.f);
-    }
-
-    const int radius;
-private:
-    static constexpr int phases = 1024;
-    const int length, capacity;
-    int head = 0;
-    std::vector<float> history, table;
-};
-
-struct RateBridge
-{
-    RateBridge(double host, double trained, int size)
-        : ratio(trained / host), up(ratio), down(1 / ratio),
-          input(int(std::ceil(size * ratio)) + 2), output(input.size()), frames(size), fractions(size)
-    {
-        const double delay = up.radius + (down.radius + 1) / ratio;
-        latency = int(std::ceil(delay));
-        padding = latency - delay;
-    }
-
-    void process(nam::DSP& model, const float* src, float* dst, int n) noexcept
-    {
-        int used = 0;
-        for (int i = 0; i < n; ++i)
-        {
-            up.push(src[i]);
-            // One shared fractional clock keeps both legs aligned across arbitrary blocks.
-            const int ready = int(phase);
-            phase -= ready;
-            fractions[i] = phase;
-            for (int j = ready - 1; j >= 0; --j)
-                input[used++] = up.read((j + phase) / ratio + padding);
-            frames[i] = used;
-            phase += ratio;
-        }
-        auto* in = input.data();
-        auto* out = output.data();
-        if (used > 0)
-            model.process(&in, &out, used);
-        int cursor = 0;
-        for (int i = 0; i < n; ++i)
-        {
-            while (cursor < frames[i])
-                down.push(output[cursor++]);
-            // The host instant is ahead of the newest model frame, not behind it.
-            dst[i] = down.read(1 - fractions[i]);
-        }
-    }
-
-    double ratio, phase = 1, padding = 0;
-    int latency = 0;
-    RateFilter up, down;
-    std::vector<float> input, output;
-    std::vector<int> frames;
-    std::vector<double> fractions;
-};
+using detail::RateBridge;
 
 struct NamCapture final : Capture
 {
@@ -158,7 +60,14 @@ struct NamCapture final : Capture
             bridge = std::make_unique<RateBridge>(rate, trained, size);
             latency = bridge->latency;
         }
-        if (model->HasInputLevel())
+        hasInput=model->HasInputLevel();
+        hasOutput=model->HasOutputLevel();
+        hasLoudness=model->HasLoudness();
+        if(hasOutput) outputLevelDbu=float(model->GetOutputLevel());
+        if(hasLoudness) loudnessDb=float(model->GetLoudness());
+        if(!std::isfinite(outputLevelDbu) || !std::isfinite(loudnessDb))
+            throw std::invalid_argument("Non-finite NAM output metadata.");
+        if (hasInput)
             inputLevelDbu = static_cast<float>(model->GetInputLevel());
         model->Reset(bridge ? trained : rate, bridge ? int(bridge->input.size()) : size);
     }
@@ -258,7 +167,7 @@ struct AidaCapture final : Capture
 };
 }
 
-std::unique_ptr<Capture> loadCapture(const std::filesystem::path& file, bool isNam, double rate, int size)
+std::unique_ptr<Capture> loadCapture(const std::filesystem::path& file, bool isNam, double rate, int size, bool prepareRight)
 {
     std::ifstream stream(file, std::ios::binary);
     if (! stream)
@@ -292,6 +201,18 @@ std::unique_ptr<Capture> loadCapture(const std::filesystem::path& file, bool isN
     if (! std::isfinite(capture->inputLevelDbu)
         || ! std::all_of(output.begin(), output.end(), [](float x) { return std::isfinite(x); }))
         throw std::invalid_argument("Non-finite capture calibration or output.");
+    if(isNam && prepareRight) {
+        auto right=std::make_unique<NamCapture>(data,rate,size);
+        right->sampleRate=rate;
+        right->blockSize=size;
+        std::fill(input.begin(),input.end(),0.f);
+        right->render(input.data(),output.data(),size);
+        if(right->latency!=capture->latency || right->inputLevelDbu!=capture->inputLevelDbu ||
+           !std::all_of(output.begin(),output.end(),[](float x){return std::isfinite(x);}))
+            throw std::invalid_argument("Inconsistent NAM channel pair.");
+        capture->foundry=right->foundry=true;
+        capture->right=std::move(right);
+    }
     return capture;
 }
 }

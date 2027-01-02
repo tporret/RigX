@@ -597,3 +597,59 @@ The normalized table has no established physical current calibration.
 [Development sign-off](dsp/forge/SIGNOFF.md) accepted the Phase J 6L6GC
 pentode / long-tailed pair path with both loads. Six owner listening
 approvals and 120/120 Release tests passed. The next family is FOUNDRY.
+
+## 0.9.831-A | FOUNDRY source audit
+
+[Source audit and native-rate baseline](dsp/foundry/AUDIT.md). Windows
+x64 Release passed 121/121 tests. Seven tagged fixtures matched the
+pinned core at 48 kHz. Two legacy examples lack a usable rate. No
+production audio or preset changes in this phase.
+
+## 0.9.831-B | FOUNDRY neural inference and channel isolation
+
+[Inference measurements and routing contract](dsp/foundry/INFERENCE.md).
+Both A2 widths passed synthetic and guitar DI comparisons. Legacy Mono Sum
+and three additional channel modes passed graph tests. Restoring the
+equal-latency AIDA-X/NAM crossfade resolved a model swap regression.
+Windows x64 Release passed 124/124 tests. Calibration is next.
+
+## 0.9.831-C | FOUNDRY metadata and output fidelity
+
+[Gain contract and tests](dsp/foundry/CALIBRATION.md). Windows x64
+Release passed 124/124 including the extended RigXCalibration test.
+New slots use Metadata and Raw. Existing rigs recall Legacy and Raw.
+Check Linear IR conversion separately during sample-rate qualification.
+
+## 0.9.831-D | FOUNDRY sample rate conversion and latency
+
+[Measurement protocol and results](dsp/foundry/RATES.md). All 125
+Windows x64 Release tests passed. Nine converted rate pairs met the
+probe limits. Graph latency and bypass alignment passed six pairs.
+A one-tap Linear model matched upstream Core at five rates.
+
+## 0.9.831-E | FOUNDRY signal integrity
+
+[Signal path, DC management and measurements](dsp/foundry/INTEGRITY.md).
+Windows x64 Release passed 126/126 tests. Neutral A2 graph output
+matched the independent capture render on both channels of the DI
+comparison. The optional 5 Hz DC blocker defaults off.
+
+## 0.9.831-F | FOUNDRY real-time safety and recall
+
+[Lifecycle and timing results](dsp/foundry/LIFECYCLE.md). Release
+passed 127/127. Tested concurrent model replacement, load supersession,
+rate recovery and missing-asset delay preservation. DAW recall waits
+for worker preparation on the message thread.
+
+## 0.9.831-G | FOUNDRY routing and regression
+
+[Routing matrix and timing](dsp/foundry/ROUTING.md). Windows x64
+Release passed 129/129. All 60 routing probes passed. Isolated FOUNDRY
+met all measured deadlines. Eight full-chain misses at 96 kHz remain
+open for live-host investigation.
+
+## 0.9.831-H | FOUNDRY development sign-off
+
+[Listening review and technical decision](dsp/foundry/SIGNOFF.md).
+Seven owner approvals and 130/130 Release tests passed. Carry the
+full-chain 96 kHz timing investigation into 0.9.833. BAFFLE is next.

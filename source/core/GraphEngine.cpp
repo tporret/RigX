@@ -353,6 +353,10 @@ void GraphEngine::prepareToPlay(double sampleRate, int maximumBlockSize)
     audioGraph.setPlayConfigDetails(2, 2, sampleRate, maximumBlockSize);
     audioGraph.prepareToPlay(sampleRate, maximumBlockSize);
     hostBlockSize.store(maximumBlockSize);
+    if(sampleRate!=lastPreparedRate) {
+        lastPreparedRate=sampleRate;
+        ++rateEpoch;
+    }
     hostRate.store(sampleRate);
 }
 
@@ -468,20 +472,16 @@ juce::Result GraphEngine::selectBuiltIn(std::size_t index, BuiltInType type,
             return juce::Result::fail("AIDA-X requires a Pre or parallel slot.");
         if (! a.hasFileExtension(nam ? "nam" : "aidax;json"))
             return juce::Result::fail("Incorrect capture file extension.");
-        auto& slot = modelSlots[index];
-        if (slot.loading.valid())
-            return juce::Result::fail("A capture load is already running for this slot.");
-        if (! loader)
-            loader = std::make_unique<juce::ThreadPool>(1);
-        auto task = std::make_shared<std::packaged_task<std::unique_ptr<Capture>()>>(
-            [a, rate, nam]
-            {
-                return loadCapture(std::filesystem::path(a.getFullPathName().toWideCharPointer()), nam, rate, 512);
-            });
-        slot.loading = task->get_future();
-        slot.requested = type;
-        slot.file = a;
-        loader->addJob([task] { (*task)(); });
+        auto& slot=modelSlots[index];
+        // At most one worker job and one latest request per slot.
+        if(slot.loading.valid()) {
+            if(slot.requested!=type || slot.file!=a) slot.superseded=true;
+        } else {
+            slot.loading=queueCapture(type,a,rate);
+            slot.superseded=false;
+        }
+        slot.requested=type;
+        slot.file=a;
         startTimerHz(60);
         return juce::Result::ok();
     }
@@ -546,13 +546,24 @@ juce::Result GraphEngine::installLooper(size_t index, bool preserve)
     return juce::Result::ok();
 }
 
+std::future<std::unique_ptr<Capture>> GraphEngine::queueCapture(BuiltInType type,juce::File file,double rate)
+{
+    if(!loader) loader=std::make_unique<juce::ThreadPool>(1);
+    auto task=std::make_shared<std::packaged_task<std::unique_ptr<Capture>()>>(
+        [file,rate,type] {
+            return loadCapture(std::filesystem::path(file.getFullPathName().toWideCharPointer()),
+                               type!=BuiltInType::aidax,rate,512,type==BuiltInType::nam);
+        });
+    auto future=task->get_future();
+    loader->addJob([task]{ (*task)(); });
+    return future;
+}
+
 void GraphEngine::timerCallback()
 {
     bool busy = false;
     for (std::size_t i = 0; i < plan.count; ++i)
     {
-        if (auto* node = modelSlots[i].node)
-            node->collect();
         if (modelSlots[i].loading.valid() || modelSlots[i].node)
         {
             busy = true;
@@ -568,34 +579,47 @@ std::optional<juce::Result> GraphEngine::modelLoadResult(std::size_t index)
     if (index >= plan.count || ! juce::MessageManager::getInstance()->isThisTheMessageThread())
         return juce::Result::fail("Poll a valid model slot on the message thread.");
     auto& slot = modelSlots[index];
-    if (! slot.loading.valid())
-    {
-        const auto rate = hostRate.load();
-        if (slot.node && rate > 0 && rate != slot.installedRate && slot.result.wasOk())
-        {
-            slot.result = juce::Result::fail("Capture bypassed after sample-rate change. Reload at the new rate.");
-            juce::Logger::writeToLog(slot.result.getErrorMessage());
+    if(slot.node) slot.node->collect();
+    const auto rate=hostRate.load();
+    const auto epoch=rateEpoch.load();
+    if (!slot.loading.valid()) {
+        if(slot.node && rate>0 && slot.installedEpoch!=epoch && slot.attemptedEpoch!=epoch) {
+            slot.attemptedEpoch=epoch;
+            auto result=selectBuiltIn(index,slots[index].type,slots[index].fileA);
+            if(result.failed()) return slot.result=result;
+            return std::nullopt;
         }
         return slot.result;
     }
-    if (slot.loading.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+    if(rate<=0 || slot.loading.wait_for(std::chrono::seconds(0))!=std::future_status::ready)
         return std::nullopt;
-    std::unique_ptr<Capture> capture;
-    try
-    {
-        capture = slot.loading.get();
+    if(slot.superseded) {
+        // Drop even a failed stale job without publishing its error or metadata.
+        slot.loading=queueCapture(slot.requested,slot.file,rate);
+        slot.superseded=false;
+        return std::nullopt;
     }
-    catch (const std::exception& error)
-    {
-        slot.result = juce::Result::fail("Capture load failed: " + juce::String::fromUTF8(error.what()));
+    std::unique_ptr<Capture> capture;
+    try { capture=slot.loading.get(); }
+    catch(const std::exception& error) {
+        slot.result=juce::Result::fail("Capture load failed: "+juce::String::fromUTF8(error.what()));
         juce::Logger::writeToLog(slot.result.getErrorMessage());
         return slot.result;
     }
-    const auto rate = capture->sampleRate;
-    if (rate != hostRate.load())
-        return slot.result = juce::Result::fail("Audio rate changed during capture load.");
-    const auto type = slot.requested;
-    const auto file = slot.file;
+    if(capture->sampleRate!=rate) {
+        slot.loading=queueCapture(slot.requested,slot.file,rate);
+        return std::nullopt;
+    }
+    return installCapture(index,slot.requested,slot.file,std::move(capture));
+}
+
+juce::Result GraphEngine::installCapture(std::size_t index,BuiltInType type,juce::File file,
+                                         std::unique_ptr<Capture> capture)
+{
+    auto& slot=modelSlots[index];
+    const auto epoch=rateEpoch.load();
+    const auto rate=capture->sampleRate;
+    if(rate!=hostRate.load()) return slot.result=juce::Result::fail("Audio rate changed during recall.");
     const auto gearType=juce::String::fromUTF8(capture->gearType.c_str());
     if (! slot.node || (slots[index].type==BuiltInType::namPedal)!=(type==BuiltInType::namPedal) || slot.node->latencySamples() != capture->latency)
     {
@@ -616,6 +640,9 @@ std::optional<juce::Result> GraphEngine::modelLoadResult(std::size_t index)
     slots[index].gearType=gearType;
     slots[index].fileA = file;
     slot.installedRate = rate;
+    slot.installedEpoch=epoch;
+    slot.attemptedEpoch=slot.installedEpoch;
+    if(!isTimerRunning()) startTimerHz(60);
     return slot.result = juce::Result::ok();
 }
 
