@@ -1,0 +1,176 @@
+RigX HALO frozen light AC reference - 0.9.82-B
+* SI units. Reduced DAFx bridge, ideal gain sources. No transistor or lamp model.
+Vin src 0 AC 1
+
+* bright
+Ecbright1 cbright1 0 src 0 -1.11
+Eebright1 ebright1 0 src 0 1.01
+Cpbright1 cbright1 bright1 15e-9
+Cbbright1 ebright1 bbright1 1e-6
+Rfixedbright1 bbright1 rbright1 4700
+Rldrbright1 rbright1 bright1 12700
+Rdcbright1 bright1 0 1e15
+Ecbright2 cbright2 0 bright1 0 -1.09
+Eebright2 ebright2 0 bright1 0 0.98
+Cpbright2 cbright2 bright2 220e-9
+Cbbright2 ebright2 bbright2 1e-6
+Rfixedbright2 bbright2 rbright2 4700
+Rldrbright2 rbright2 bright2 6860
+Rdcbright2 bright2 0 1e15
+Ecbright3 cbright3 0 bright2 0 -1.1
+Eebright3 ebright3 0 bright2 0 0.97
+Cpbright3 cbright3 bright3 470e-12
+Cbbright3 ebright3 bbright3 1e-6
+Rfixedbright3 bbright3 rbright3 4700
+Rldrbright3 rbright3 bright3 7690
+Rdcbright3 bright3 0 1e15
+Ecbright4 cbright4 0 bright3 0 -1.09
+Eebright4 ebright4 0 bright3 0 0.95
+Cpbright4 cbright4 bright4 4.7e-9
+Cbbright4 ebright4 bbright4 1e-6
+Rfixedbright4 bbright4 rbright4 4700
+Rldrbright4 rbright4 bright4 6220
+Rdcbright4 bright4 0 1e15
+Ewetbright wbright 0 bright4 0 1
+Rwetbright wbright brightch 100000
+Rdrybright src brightch 100000
+.save V(bright1) V(bright2) V(bright3) V(bright4) V(brightch)
+
+* mean
+Ecmean1 cmean1 0 src 0 -1.11
+Eemean1 emean1 0 src 0 1.01
+Cpmean1 cmean1 mean1 15e-9
+Cbmean1 emean1 bmean1 1e-6
+Rfixedmean1 bmean1 rmean1 4700
+Rldrmean1 rmean1 mean1 405000
+Rdcmean1 mean1 0 1e15
+Ecmean2 cmean2 0 mean1 0 -1.09
+Eemean2 emean2 0 mean1 0 0.98
+Cpmean2 cmean2 mean2 220e-9
+Cbmean2 emean2 bmean2 1e-6
+Rfixedmean2 bmean2 rmean2 4700
+Rldrmean2 rmean2 mean2 233000
+Rdcmean2 mean2 0 1e15
+Ecmean3 cmean3 0 mean2 0 -1.1
+Eemean3 emean3 0 mean2 0 0.97
+Cpmean3 cmean3 mean3 470e-12
+Cbmean3 emean3 bmean3 1e-6
+Rfixedmean3 bmean3 rmean3 4700
+Rldrmean3 rmean3 mean3 290000
+Rdcmean3 mean3 0 1e15
+Ecmean4 cmean4 0 mean3 0 -1.09
+Eemean4 emean4 0 mean3 0 0.95
+Cpmean4 cmean4 mean4 4.7e-9
+Cbmean4 emean4 bmean4 1e-6
+Rfixedmean4 bmean4 rmean4 4700
+Rldrmean4 rmean4 mean4 240000
+Rdcmean4 mean4 0 1e15
+Ewetmean wmean 0 mean4 0 1
+Rwetmean wmean meanch 100000
+Rdrymean src meanch 100000
+.save V(mean1) V(mean2) V(mean3) V(mean4) V(meanch)
+
+* dark
+Ecdark1 cdark1 0 src 0 -1.11
+Eedark1 edark1 0 src 0 1.01
+Cpdark1 cdark1 dark1 15e-9
+Cbdark1 edark1 bdark1 1e-6
+Rfixeddark1 bdark1 rdark1 4700
+Rldrdark1 rdark1 dark1 2790000
+Rdcdark1 dark1 0 1e15
+Ecdark2 cdark2 0 dark1 0 -1.09
+Eedark2 edark2 0 dark1 0 0.98
+Cpdark2 cdark2 dark2 220e-9
+Cbdark2 edark2 bdark2 1e-6
+Rfixeddark2 bdark2 rdark2 4700
+Rldrdark2 rdark2 dark2 2590000
+Rdcdark2 dark2 0 1e15
+Ecdark3 cdark3 0 dark2 0 -1.1
+Eedark3 edark3 0 dark2 0 0.97
+Cpdark3 cdark3 dark3 470e-12
+Cbdark3 edark3 bdark3 1e-6
+Rfixeddark3 bdark3 rdark3 4700
+Rldrdark3 rdark3 dark3 3320000
+Rdcdark3 dark3 0 1e15
+Ecdark4 cdark4 0 dark3 0 -1.09
+Eedark4 edark4 0 dark3 0 0.95
+Cpdark4 cdark4 dark4 4.7e-9
+Cbdark4 edark4 bdark4 1e-6
+Rfixeddark4 bdark4 rdark4 4700
+Rldrdark4 rdark4 dark4 4160000
+Rdcdark4 dark4 0 1e15
+Ewetdark wdark 0 dark4 0 1
+Rwetdark wdark darkch 100000
+Rdrydark src darkch 100000
+.save V(dark1) V(dark2) V(dark3) V(dark4) V(darkch)
+
+* hold
+Echold1 chold1 0 src 0 -1.11
+Eehold1 ehold1 0 src 0 1.01
+Cphold1 chold1 hold1 15e-9
+Cbhold1 ehold1 bhold1 1e-6
+Rfixedhold1 bhold1 rhold1 4700
+Rldrhold1 rhold1 hold1 48000
+Rdchold1 hold1 0 1e15
+Echold2 chold2 0 hold1 0 -1.09
+Eehold2 ehold2 0 hold1 0 0.98
+Cphold2 chold2 hold2 220e-9
+Cbhold2 ehold2 bhold2 1e-6
+Rfixedhold2 bhold2 rhold2 4700
+Rldrhold2 rhold2 hold2 92000
+Rdchold2 hold2 0 1e15
+Echold3 chold3 0 hold2 0 -1.1
+Eehold3 ehold3 0 hold2 0 0.97
+Cphold3 chold3 hold3 470e-12
+Cbhold3 ehold3 bhold3 1e-6
+Rfixedhold3 bhold3 rhold3 4700
+Rldrhold3 rhold3 hold3 135000
+Rdchold3 hold3 0 1e15
+Echold4 chold4 0 hold3 0 -1.09
+Eehold4 ehold4 0 hold3 0 0.95
+Cphold4 chold4 hold4 4.7e-9
+Cbhold4 ehold4 bhold4 1e-6
+Rfixedhold4 bhold4 rhold4 4700
+Rldrhold4 rhold4 hold4 67000
+Rdchold4 hold4 0 1e15
+Ewethold whold 0 hold4 0 1
+Rwethold whold holdch 100000
+Rdryhold src holdch 100000
+.save V(hold1) V(hold2) V(hold3) V(hold4) V(holdch)
+
+* alt
+Ecalt1 calt1 0 src 0 -1.11
+Eealt1 ealt1 0 src 0 1.01
+Cpalt1 calt1 alt1 15e-9
+Cbalt1 ealt1 balt1 1e-6
+Rfixedalt1 balt1 ralt1 4700
+Rldralt1 ralt1 alt1 405000
+Rdcalt1 alt1 0 1e15
+Ecalt2 calt2 0 alt1 0 -1.09
+Eealt2 ealt2 0 alt1 0 0.98
+Cpalt2 calt2 alt2 220e-9
+Cbalt2 ealt2 balt2 1e-6
+Rfixedalt2 balt2 ralt2 4700
+Rldralt2 ralt2 alt2 233000
+Rdcalt2 alt2 0 1e15
+Ecalt3 calt3 0 alt2 0 -1.1
+Eealt3 ealt3 0 alt2 0 0.97
+Cpalt3 calt3 alt3 470e-9
+Cbalt3 ealt3 balt3 1e-6
+Rfixedalt3 balt3 ralt3 4700
+Rldralt3 ralt3 alt3 290000
+Rdcalt3 alt3 0 1e15
+Ecalt4 calt4 0 alt3 0 -1.09
+Eealt4 ealt4 0 alt3 0 0.95
+Cpalt4 calt4 alt4 4.7e-9
+Cbalt4 ealt4 balt4 1e-6
+Rfixedalt4 balt4 ralt4 4700
+Rldralt4 ralt4 alt4 240000
+Rdcalt4 alt4 0 1e15
+Ewetalt walt 0 alt4 0 1
+Rwetalt walt altch 100000
+Rdryalt src altch 100000
+.save V(alt1) V(alt2) V(alt3) V(alt4) V(altch)
+.options plotwinsize=0 numdgt=15
+.ac dec 40 10 100000
+.end

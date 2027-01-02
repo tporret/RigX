@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(RigX VERSION 0.9.8 LANGUAGES CXX)
+project(RigX VERSION 0.9.83 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -135,6 +135,62 @@ target_link_libraries(RigX PRIVATE RigXProfiles RigXSpatial RigXSpectral
 option(RIGX_BUILD_TESTS "Build RigX unit tests" ON)
 if (RIGX_BUILD_TESTS)
     enable_testing()
+    find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXHaloBaseline COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/verify_baseline.py")
+        add_test(NAME RigXHaloCircuit COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/test_reference.py")
+    endif()
+    add_executable(RigXHaloOptics tests/HaloOpticsTests.cpp)
+    add_test(NAME RigXHaloOptics COMMAND RigXHaloOptics
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/OPTICS_TRANSIENT.csv"
+        "${CMAKE_CURRENT_BINARY_DIR}/halo-optics-$<CONFIG>.csv")
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXHaloOpticalSweep COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/optical_sweep.py"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-optics-$<CONFIG>.csv"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-sweep-$<CONFIG>.csv")
+        set_tests_properties(RigXHaloOptics PROPERTIES FIXTURES_SETUP HaloTrajectory)
+        set_tests_properties(RigXHaloOpticalSweep PROPERTIES FIXTURES_REQUIRED HaloTrajectory)
+    endif()
+    add_executable(RigXUniVibeTests tests/UniVibeTests.cpp)
+    add_test(NAME RigXUniVibe COMMAND RigXUniVibeTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/LTSPICE_AC.csv")
+    add_executable(RigXModulationTests tests/ModulationTests.cpp)
+    add_test(NAME RigXHaloModulation COMMAND RigXModulationTests)
+    add_executable(RigXHarmonicTests tests/HarmonicTests.cpp)
+    add_test(NAME RigXHarmonicTremolo COMMAND RigXHarmonicTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/HARMONIC_AC.csv")
+    add_executable(RigXBiasTests tests/BiasTests.cpp)
+    add_test(NAME RigXBiasTremolo COMMAND RigXBiasTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/BIAS_TRANSIENT.csv")
+    add_executable(RigXOpticalTests tests/OpticalTests.cpp)
+    add_test(NAME RigXOpticalTremolo COMMAND RigXOpticalTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/docs/dsp/halo/TREMOLO_TRANSIENT.csv")
+    add_executable(RigXHaloBench tools/dsp/HaloBench.cpp)
+    add_test(NAME RigXHaloMeasurements COMMAND RigXHaloBench "${CMAKE_CURRENT_BINARY_DIR}/halo-$<CONFIG>.csv")
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXUniVibeRates COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/check_rates.py"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-$<CONFIG>.csv")
+        set_tests_properties(RigXHaloMeasurements PROPERTIES FIXTURES_SETUP HaloAudio)
+        set_tests_properties(RigXUniVibeRates PROPERTIES FIXTURES_REQUIRED HaloAudio)
+    endif()
+    add_executable(RigXHaloQualification tests/HaloQualification.cpp)
+    add_test(NAME RigXHaloQualification COMMAND RigXHaloQualification)
+    add_executable(RigXHaloScience tools/dsp/HaloScience.cpp)
+    add_test(NAME RigXHaloScience COMMAND RigXHaloScience "${CMAKE_CURRENT_BINARY_DIR}/science-$<CONFIG>")
+    if(Python3_Interpreter_FOUND)
+        set_tests_properties(RigXHaloScience PROPERTIES FIXTURES_SETUP HaloScience)
+        add_test(NAME RigXHaloRegression COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/halo/regression.py"
+            "${CMAKE_CURRENT_BINARY_DIR}/halo-$<CONFIG>.csv"
+            "${CMAKE_CURRENT_BINARY_DIR}/science-$<CONFIG>")
+        set_tests_properties(RigXHaloRegression PROPERTIES FIXTURES_REQUIRED "HaloAudio;HaloScience")
+    endif()
+    add_executable(RigXHaloTests tests/HaloTests.cpp)
+    add_test(NAME RigXHalo COMMAND RigXHaloTests)
     add_executable(RigXSpectralTests tests/SpectralTests.cpp)
     target_link_libraries(RigXSpectralTests PRIVATE RigXSpectral)
     add_test(NAME RigXFaceplates COMMAND RigXTests --faceplates)
@@ -154,8 +210,44 @@ if (RIGX_BUILD_TESTS)
     add_executable(RigXDspBench tests/DspBench.cpp)
     target_link_libraries(RigXDspBench PRIVATE RigXSpatial)
     add_test(NAME RigXDspMeasurements COMMAND RigXDspBench "${CMAKE_CURRENT_BINARY_DIR}/dsp-$<CONFIG>.csv")
+    add_executable(RigXForgeIdle tests/ForgeIdle.cpp)
+    add_test(NAME RigXForgeIdle COMMAND RigXForgeIdle "${CMAKE_CURRENT_BINARY_DIR}/forge-idle-$<CONFIG>.csv")
     add_executable(RigXForgeBench tests/ForgeBench.cpp)
     add_test(NAME RigXForgeResponse COMMAND RigXForgeBench "${CMAKE_CURRENT_BINARY_DIR}/forge-$<CONFIG>.csv")
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXForgeLoopMargins COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/feedback.py")
+        add_test(NAME RigXForgeFeedback COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_feedback.py")
+        add_test(NAME RigXForgeSupply COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_supply.py")
+        add_test(NAME RigXForgeTransformer COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_transformer.py")
+        add_test(NAME RigXForgeImpedance COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_transformer.py" --sweep)
+        add_test(NAME RigXForgeInverter COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_inverter.py")
+        add_test(NAME RigXForgeScreen COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_valve.py" --model C3)
+        add_test(NAME RigXForgeResistance COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_valve.py" --model C2)
+        add_test(NAME RigXForgeValve COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_valve.py")
+        add_test(NAME RigXForgePair COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/check_pair.py")
+    endif()
+    add_executable(RigXForgeScience tests/ForgeScience.cpp)
+    set(forge_measurements "${CMAKE_CURRENT_BINARY_DIR}/forge-science-$<CONFIG>.csv")
+    add_test(NAME RigXForgeScience COMMAND RigXForgeScience "${forge_measurements}"
+        "${CMAKE_CURRENT_BINARY_DIR}/forge-timing-$<CONFIG>.csv")
+    set_tests_properties(RigXForgeScience PROPERTIES FIXTURES_SETUP ForgeMeasurements)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME RigXForgeRegression COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/forge/science.py" "${forge_measurements}")
+        set_tests_properties(RigXForgeRegression PROPERTIES FIXTURES_REQUIRED ForgeMeasurements)
+    endif()
+    add_executable(RigXForgeRealtime tests/ForgeRealtime.cpp)
+    add_test(NAME RigXForgeRealtime COMMAND RigXForgeRealtime)
     add_executable(RigXPowerTests tests/PowerAmpTests.cpp)
     add_test(NAME RigXPowerCore COMMAND RigXPowerTests)
     set(RIGX_POWER_FIXTURE "" CACHE FILEPATH "Optional calibrated power-stage waveform fixture")
@@ -276,6 +368,41 @@ if (RIGX_BUILD_TESTS)
     add_test(NAME RigXPedalLoaders COMMAND RigXTests --pedal-loaders)
     add_test(NAME RigXDualIR COMMAND RigXTests --dual-ir)
     add_test(NAME RigXCrossover COMMAND RigXTests --crossover)
+    # Independent upstream build without NAM_ENABLE_A2_FAST. Never link into the app.
+    add_executable(RigXFoundryGeneric tests/FoundryInference.cpp ${nam_sources})
+    target_include_directories(RigXFoundryGeneric SYSTEM PRIVATE "${namcore_SOURCE_DIR}"
+        "${namcore_SOURCE_DIR}/Dependencies/eigen" "${namcore_SOURCE_DIR}/Dependencies/nlohmann")
+    target_compile_definitions(RigXFoundryGeneric PRIVATE NAM_SAMPLE_FLOAT NOMINMAX)
+    if(MSVC)
+        target_compile_options(RigXFoundryGeneric PRIVATE /bigobj /MP4)
+    endif()
+    add_executable(RigXFoundryInference tests/FoundryInference.cpp)
+    target_link_libraries(RigXFoundryInference PRIVATE RigXModels)
+    foreach(test RigXFoundryGeneric RigXFoundryInference)
+        add_test(NAME ${test} COMMAND ${test} "${namcore_SOURCE_DIR}/example_models/A2.nam"
+            "${CMAKE_CURRENT_BINARY_DIR}/foundry-$<CONFIG>")
+    endforeach()
+    set_tests_properties(RigXFoundryGeneric PROPERTIES FIXTURES_SETUP FoundryGeneric)
+    set_tests_properties(RigXFoundryInference PROPERTIES FIXTURES_REQUIRED FoundryGeneric)
+    add_executable(RigXFoundryRates tests/FoundryRates.cpp)
+    target_link_libraries(RigXFoundryRates PRIVATE RigXModels)
+    add_test(NAME RigXFoundryRates COMMAND RigXFoundryRates "${CMAKE_CURRENT_BINARY_DIR}/foundry-$<CONFIG>/rates")
+    add_executable(RigXFoundryAudit tests/FoundryAudit.cpp)
+    target_link_libraries(RigXFoundryAudit PRIVATE RigXModels)
+    add_test(NAME RigXFoundryAudit COMMAND RigXFoundryAudit
+        "${namcore_SOURCE_DIR}/example_models" "${CMAKE_CURRENT_BINARY_DIR}/foundry-$<CONFIG>")
+    add_test(NAME RigXFoundryRealtime COMMAND RigXTests --foundry-realtime)
+    add_test(NAME RigXFoundryRouting COMMAND RigXTests --foundry-routing "${CMAKE_CURRENT_BINARY_DIR}/foundry-routing-$<CONFIG>.csv")
+    if(Python3_Interpreter_FOUND)
+        set_tests_properties(RigXFoundryRouting PROPERTIES FIXTURES_SETUP FoundryRouting)
+        add_test(NAME RigXFoundryBaseline COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/dsp/foundry/verify_baseline.py"
+            "${CMAKE_CURRENT_BINARY_DIR}/foundry-routing-$<CONFIG>.csv")
+        set_tests_properties(RigXFoundryBaseline PROPERTIES FIXTURES_REQUIRED FoundryRouting)
+    endif()
+    add_test(NAME RigXFoundryLifecycle COMMAND RigXTests --foundry-lifecycle)
+    add_test(NAME RigXFoundryIntegrity COMMAND RigXTests --foundry-integrity)
+    add_test(NAME RigXFoundryChannels COMMAND RigXTests --foundry-channels)
     add_test(NAME RigXNAM COMMAND RigXTests --nam)
     add_test(NAME RigXAida COMMAND RigXTests --aida)
     add_test(NAME RigXModelSwap COMMAND RigXTests --model-swap)

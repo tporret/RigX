@@ -32,7 +32,7 @@ bool loadAmp(GraphEngine& graph) {
     }
     return false;
 }
-int measure(int rate,int block) {
+int measure(int rate,int block,bool isolated=false) {
     juce::TemporaryFile a(".wav"),b(".wav");
     if(!makeCab(a.getFile(),.14f)||!makeCab(b.getFile(),.24f)) return 1;
     RigXAudioProcessor processor;
@@ -40,12 +40,12 @@ int measure(int rate,int block) {
     processor.prepareToPlay(rate,block);
     auto& g=processor.getGraphEngine();
     if(g.setTemplate(RoutingPlan::serial).failed() || !loadAmp(g)) return 2;
-    if(g.selectBuiltIn(1,BuiltInType::powerAmp).failed()
+    if(!isolated && (g.selectBuiltIn(1,BuiltInType::powerAmp).failed()
        || g.selectBuiltIn(2,BuiltInType::dualIR,a.getFile(),b.getFile()).failed()
        || g.selectBuiltIn(3,BuiltInType::blueChorus).failed()
        || g.selectBuiltIn(4,BuiltInType::bucketDelay).failed()
-       || g.selectBuiltIn(5,BuiltInType::ambientFdnVerb).failed()) return 3;
-    g.setMasterEnabled(true);
+       || g.selectBuiltIn(5,BuiltInType::ambientFdnVerb).failed())) return 3;
+    g.setMasterEnabled(!isolated);
     juce::AudioBuffer<float> audio(2,block);
     juce::MidiBuffer midi;
     midi.ensureSize(256);
@@ -58,8 +58,8 @@ int measure(int rate,int block) {
     const double budget=1.e6*block/rate;
     for(int n=0;n<1300;++n) {
         if(n==600 && !loadAmp(g)) return 4;
-        if(n==800 || n==840) g.setSlotBypassed(1,n==800);
-        if(n==950 && g.selectBuiltIn(2,BuiltInType::dualIR,b.getFile(),a.getFile()).failed()) return 5;
+        if(!isolated && (n==800 || n==840)) g.setSlotBypassed(1,n==800);
+        if(!isolated && n==950 && g.selectBuiltIn(2,BuiltInType::dualIR,b.getFile(),a.getFile()).failed()) return 5;
         if(n%11==0) midi.addEvent(juce::MidiMessage::controllerEvent(1,11,n%128),block/2);
         for(int i=0;i<block;++i) {
             float x=n<1100?.12f*std::sin(.037f*(n*block+i)):0.f;
@@ -90,7 +90,7 @@ int measure(int rate,int block) {
         }
     }
     std::sort(times.begin(),times.end());
-    std::cout<<rate<<" Hz "<<block<<" frames median_us "<<times[499]<<" p99_us "<<times[989]
+    std::cout<<rate<<" Hz "<<block<<" frames median_us "<<times[499]<<" p95_us "<<times[949]<<" p99_us "<<times[989]
              <<" max_us "<<times.back()<<" budget_us "<<budget<<" late "<<late
              <<" new "<<allocs<<" delete "<<frees<<" peak "<<peak<<std::endl;
     if(late) {
@@ -129,6 +129,13 @@ static bool bypassHistory() {
         if(!render(1,true)||!render(31,true)) return false;
     }
     return true;
+}
+
+int foundryRealtimeTests() {
+    for(int rate:{44100,48000,96000})
+        for(int block:{32,64,128})
+            if(auto result=measure(rate,block,true)) return result;
+    return 0;
 }
 
 int realtimeTests() {

@@ -1,0 +1,44 @@
+FORGE D1 long tail loaded_4u
+.param supply=450 screen=400 raa=5600
+.func drive(g) {max(0,1+min(g,0)*400/(69*screen))}
+.param orderK=2+6*pow(screen/400,8)
+.func emit(p,d) {0.362*pow(screen/400,1.43)*pow(d,2.4)*((1+(0.08+0.30*d*(1-d))*ln((max(p,0)+30)/(screen+30)))*(1-0.26*(d-0.46)*(1-d))+0.26*pow(1-d,2)*(p-screen)/screen)}
+.func ceiling(p) {0.31*pow(max(p,0)/75,1.35)}
+.func blend(a,c) {a*c/pow(pow(max(0,a),orderK)+pow(c,orderK)+1e-40,1/orderK)}
+.func plate(p,g) {blend(emit(max(p,0),drive(g)),ceiling(p))}
+.func baseIg(p,g) {0.028*pow(screen/400,1.5)*pow(drive(g),3)*(1+1.6*exp(-max(p,0)/(0.18*screen))+0.11*(1-drive(g))+0.65*exp(-max(p,0)/60)+2.6*(1-screen/400)*exp(-max(p,0)/55))}
+.func weight(d) {exp(-pow(abs(d-0.57)/0.17,2))}
+.func scr(p,g) {baseIg(p,g)*(1+(1-screen/400)*weight(drive(g))*(1.03/(1+exp(12*(max(0,p)/screen-1.15)))-0.07))}
+.func tri(v,h) {0.00228*pow(max(0,h+max(v,0)/65+0.65),1.5)}
+Vrail rail 0 410
+Vbias bias 0 -37
+Bdrive src 0 V=if(time<10m,0.2,if(time<30m,6,0.2))*sin(2*pi*1000*time)
+Cin src g1 500p
+Rg1 g1 tail 1Meg
+Rg2 g2 tail 1Meg
+Cref g2 fb 100n
+Rk k tail 470
+Rt tail fb 22k
+Rf fb 0 100
+Rreturn fb 0 820
+Ra rail a 82k
+Rb rail b 100k
+Ba a k I=tri(V(a,k),V(g1,k))
+Bb b k I=tri(V(b,k),V(g2,k))
+Bg1 g1 k I=max(0,V(g1,k))/10k
+Bg2 g2 k I=max(0,V(g2,k))/10k
+Ca a x 100n
+Cb b y 100n
+Rx x bias 220k
+Ry y bias 220k
+Rs1 x gp 1500
+Rs2 y gn 1500
+Bload1 gp 0 I=200u*max(0,V(gp))
+Bload2 gn 0 I=200u*max(0,V(gn))
+Rload swing 0 {raa/4}
+Bpair 0 swing I=plate(supply-V(swing),V(gp))-plate(supply+V(swing),V(gn))
+Bsec sec 0 V=2*V(swing)/sqrt(raa/8)
+.options plotwinsize=0 numdgt=15 reltol=1e-6
+.save V(src) V(g1) V(g2) V(k) V(tail) V(a) V(b) V(gp) V(gn) V(sec)
+.tran 0 180m 0 4u
+.end

@@ -1,5 +1,9 @@
 # Power Amp TSM | Architecture & Reference Plan
 
+See the [0.9.83-K development sign-off](dsp/forge/SIGNOFF.md) for the
+accepted 6L6GC path and measured limits. The [Phase A audit](dsp/forge/AUDIT.md)
+and prototype plan below describe earlier behavior and design targets.
+
 ## FORGE prototype | Windows 11, C++20, JUCE 8.0.6
 
 Open LIBRARY → Amplification → FORGE. Start with 6L6 clean or EL34 crunch and match output loudness. Use a preamp-only recording. Neither preset is calibrated to a specific amp.

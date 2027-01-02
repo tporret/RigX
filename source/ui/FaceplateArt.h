@@ -17,6 +17,7 @@ struct Finish
 };
 
 inline constexpr Finish finishes[] {
+    {rigx::BuiltInType::halo, "HALO", "Vintage modulation", 0xff54deca,0xff123e47, Print::wave},
     {rigx::BuiltInType::powerAmp, "FORGE", "Tube power amp", 0xffdf8947,0xff462117, Print::wave},
     {rigx::BuiltInType::timber, "TIMBER", "Acoustic guitar", 0xffbc7838,0xff40241c, Print::wave},
     {rigx::BuiltInType::ember, "EMBER", "Multiband saturation", 0xffcc5522,0xff46182a, Print::wave},

@@ -36,6 +36,10 @@ CalibrationPanel::CalibrationPanel(rigx::GraphEngine& g):graph(g) {
         progress=0;
         sync();
     };
+    outputPeak.setFont(ui::font(12.f,true));
+    outputPeak.setJustificationType(juce::Justification::centredRight);
+    outputPeak.setTooltip("FOUNDRY sample peak before slot bypass and downstream processing. Above 0 dBFS can drive the next stage harder.");
+    addAndMakeVisible(outputPeak);
     info.setFont(ui::font(12.5f));
     peak.setFont(ui::font(12.5f,true));
     peak.setJustificationType(juce::Justification::centred);
@@ -44,6 +48,8 @@ CalibrationPanel::CalibrationPanel(rigx::GraphEngine& g):graph(g) {
 }
 void CalibrationPanel::attach(size_t slot) {
     index=slot;
+    heldPeak=0;
+    graph.models[index].foundryPeak.exchange(0);
     setVisible(true);
     sync();
 }
@@ -56,6 +62,9 @@ void CalibrationPanel::detach() {
 void CalibrationPanel::sync() {
     if(!isVisible()) return;
     auto& m=graph.models[index];
+    heldPeak=std::max(heldPeak*.92f,m.foundryPeak.exchange(0,std::memory_order_relaxed));
+    outputPeak.setColour(juce::Label::textColourId,heldPeak>=1?gold:mint);
+    outputPeak.setText("OUT "+(heldPeak>1.e-5f?juce::String(juce::Decibels::gainToDecibels(heldPeak),1):juce::String("--"))+" dBFS",juce::dontSendNotification);
     int id=1;
     for(size_t j=1;j<choices.size();++j)
         if(choices[j].id==m.profileId && std::abs(m.interfaceDbu.load()-choices[j].dbu)<.001f)
@@ -64,8 +73,34 @@ void CalibrationPanel::sync() {
     if(measuring || finished) updateResult();
     else {
         peak.setColour(juce::Label::textColourId,mint);
-        peak.setText(juce::String(m.interfaceDbu.load(),1)+" dBu  /  NAM "+juce::String(m.captureDbu.load(),1)+" dBu",juce::dontSendNotification);
-        info.setText("Select your interface. Use Hi-Z at minimum gain and turn up your guitar volume.",juce::dontSendNotification);
+        using namespace rigx;
+        auto number=[](float v){return juce::String(v,1);};
+        const auto input=m.inputRef.load();
+        const auto output=m.outputRef.load();
+        const float ref=m.interfaceDbu.load();
+        float pre=0,post=0;
+        juce::String note;
+        if(input==InputReference::manual) pre=ref-m.manualDbu.load();
+        else if(input==InputReference::legacy)
+            pre=juce::jlimit(-24.f,24.f,ref-12.f)+juce::jlimit(-24.f,24.f,12.f-m.captureDbu.load());
+        else if(input==InputReference::metadata) {
+            if(m.hasInput) pre=ref-m.captureDbu.load();
+            else note="No input reference. Using unity. ";
+        }
+        if(output==OutputReference::calibrated) {
+            if(m.hasOutput) post=m.outputDbu.load()-ref;
+            else note+="No output reference. Using Raw.";
+        }
+        if(output==OutputReference::normalized) {
+            if(m.hasLoudness) post=-18.f-m.loudnessDb.load();
+            else note+="No loudness. Using Raw.";
+        }
+        if(std::abs(pre)>48 || std::abs(post)>48) note+=" Correction limited to 48 dB.";
+        peak.setText("In "+number(juce::jlimit(-48.f,48.f,pre))+" / Out "+number(juce::jlimit(-48.f,48.f,post))+" dB",juce::dontSendNotification);
+        if(note.isEmpty()) note="NAM input "+(m.hasInput?number(m.captureDbu.load())+" dBu":juce::String("n/a"))
+            +"   |   Output "+(m.hasOutput?number(m.outputDbu.load())+" dBu":juce::String("n/a"))
+            +"   |   Loudness "+(m.hasLoudness?number(m.loudnessDb.load())+" dB":juce::String("n/a"));
+        info.setText(note,juce::dontSendNotification);
     }
     profile.setEnabled(!measuring);
     check.setButtonText(measuring?"Cancel":finished?"Check again":"Check 10 s");
@@ -88,7 +123,8 @@ void CalibrationPanel::updateResult() {
         else if(db>-3) message="Little headroom. Check the interface clip light on hard attacks.";
         else if(db<-36) message="Weak input. Check guitar volume, cable and Hi-Z mode before adding gain.";
         else if(std::min(result.left,result.right)==0)
-            message="One input only. NAM averages L/R. Route the guitar to both channels for full level.";
+            message=result.left>0?"Left input only. Select Mono Left for full level on both outputs.":
+                                  "Right input only. Select Mono Right for full level on both outputs.";
         else message="Good headroom. Keep this gain setting. The check has left your calibration unchanged.";
     } else if(!result.tenths) message="Waiting for audio. Enable monitoring or start DAW playback, then play hard.";
     info.setText(message,juce::dontSendNotification);
@@ -99,6 +135,7 @@ void CalibrationPanel::resized() {
     check.setBounds(row.removeFromRight(106));
     profile.setBounds(row.removeFromLeft(std::min(340,row.getWidth()-165)));
     peak.setBounds(row);
+    outputPeak.setBounds(bounds.removeFromRight(114));
     info.setBounds(bounds);
 }
 void CalibrationPanel::paint(juce::Graphics& g) {

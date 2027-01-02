@@ -2,7 +2,7 @@
 
 A free guitar workstation for Windows x64. Build custom signal chains, load your favorite plugins, explore amplifier captures, practice and record. Run RigX standalone or as a VST3 effect in your DAW. No subscriptions.
 
-**RigX v0.9.8** brings the studio workspace, asset catalog and DSP improvements together. Check **Settings → About** for the version and format.
+**RigX v0.9.82 development build** updates HALO with a four-stage optical Uni-Vibe and reconstructed Optical, Tube Bias and Harmonic tremolos, plus stereo Auto-Pan and a shared modulation clock. Check **Settings → About** for the version and format.
 
 **Factory tones** — All 25 factory rigs use five Amalgam Audio amp-and-cab captures. Download them separately using the [capture setup guide](assets/starter_pack/Factory/README.md). The native effects work without these downloads.
 
@@ -90,16 +90,30 @@ Native expression controls use a 20 ms ramp updated at most 64 samples apart. MI
 
 Run the MIDI checks with `ctest --test-dir build-release -C Release -R RigXMidi --output-on-failure`.
 
+## FOUNDRY capture changes
+
+When changing models in one slot, RigX prepares the replacement in the background. A newer request supersedes a pending selection. A failed manual load leaves the previous capture in place. Compatible equal-latency swaps blend over 10 ms. Changing the host sample rate can temporarily pass dry audio while RigX reloads the capture and updates delay compensation.
+
+DAW sessions retain unavailable captures and their settings. If the saved host rate still matches, RigX preserves a missing FOUNDRY slot's saved delay. Restore the original file and recall the session to recover the capture. See the [model lifecycle tests](docs/dsp/foundry/LIFECYCLE.md).
+
 ## NAM input calibration
+
+For the lowest monitoring delay, match the host rate to the capture's training rate. FOUNDRY and NAM Pedal convert fixed-rate models automatically. A 48 kHz model adds 130 samples at 44.1 kHz, zero conversion delay at 48 kHz and 258 samples at 96 kHz. Host compensation aligns playback paths. The conversion delay still applies to live monitoring. See the [rate measurements](docs/dsp/foundry/RATES.md).
 
 Select a loaded **NAM Capture Loader** block. In the calibration strip above the knobs, choose the exact interface and generation. Set the hardware to its instrument or Hi-Z input, minimum gain, without a pad or boost. In a DAW, place RigX first on an unprocessed input at unity gain.
 
-1. The dropdown sets **Interface**, the analog input level in dBu that reaches digital full scale. Existing rigs keep their stored setting. New slots default to +12 dBu. A capture without input calibration metadata also uses +12 dBu.
+1. The dropdown sets **Interface**, the analog input level in dBu that reaches digital full scale. Existing rigs keep their stored setting. New slots default to +12 dBu. New FOUNDRY slots skip input correction when the capture has no input reference. Legacy rigs retain the +12 dBu fallback.
 2. Turn the guitar volume up. Click **Check 10 s** and play the loudest chords and single notes you expect to use. The check measures ten seconds of incoming audio before any RigX blocks. It reports the larger left/right sample peak in dBFS, flags clipping and weak signals, and checks for a silent channel. If your DAW suspends processing, enable input monitoring or start playback.
-3. Leave normal guitar dynamics intact. The check does not normalize the DI or change gain. If the interface clip light comes on, correct it at the hardware and check again. NAM averages the stereo input, so a signal on just one side reaches the model about 6 dB lower than the same signal on both sides.
+3. Leave normal guitar dynamics intact. The check does not normalize the DI or change gain. If the interface clip light comes on, correct it at the hardware and check again. FOUNDRY defaults to **Mono Sum**. A signal on only one side reaches the model about 6 dB lower than the same signal on both sides. Choose **Mono Left** or **Mono Right** for a single source, or **Dual Mono** for independent processing of both channels. These choices operate on the signal reaching the slot. Select **Stereo** at the rig input to preserve separate inputs.
 4. For another interface or a known different gain setting, select **Manual** and adjust Interface. For example, adding exactly 6 dB of analog gain to a +16 dBu instrument input makes its effective reference +10 dBu. Playing alone cannot determine an unknown analog reference.
 
-RigX applies the interface reference minus the capture reference, plus the Input knob trim. The profile ID and numeric reference are saved per NAM slot in presets, snapshots and DAW state. The numeric value remains authoritative. The peak measurement is temporary.
+**Input Cal** defaults to **Metadata**. RigX applies the interface reference minus the capture reference, plus Input trim. Choose **Manual** and set **Send Ref** to the known capture send level in dBu to override the file. **Off** leaves only the trim. **Legacy** preserves the earlier reference limits and fallback.
+
+**Output Mode** defaults to **Raw**. **Calibrated** applies capture output dBu minus interface dBu. **Normalized** uses the stored loudness to target -18 dB. Missing output or loudness metadata falls back to Raw for that mode. Corrections are limited to +/-48 dB per stage. Check your output level before raising monitor volume. Changing output mode also changes how hard you drive FORGE.
+
+**DC Block** is off by default. Enable it for captures with a persistent DC offset. It applies a 5 Hz high-pass after the model with a 20 ms fade and no added latency. **OUT** in the calibration strip shows FOUNDRY's sample peak before slot bypass and downstream effects. Amber at 0 dBFS or above warns of high drive. Lower Output to reduce the level into FORGE without changing the model's input. The block preserves floating-point peaks above full scale. Check the final output meter separately.
+
+The profile ID and numeric reference are saved per NAM slot in presets, snapshots and DAW state. The numeric value remains authoritative. The peak measurement is temporary.
 
 | Instrument input | Reference at minimum gain |
 | --- | ---: |
@@ -262,6 +276,62 @@ Find the outputs under `build-release/RigX_artefacts/Release/` in `Standalone/Ri
 The [portable C++20 spatial library](source/dsp/spatial/README.md) includes independent build instructions. See the [manifest schema](docs/MANIFEST_SCHEMA.md) for effect descriptors.
 
 ## Changelog
+
+### v0.9.82-K - HALO development sign-off
+
+HALO is the first reference for the [native DSP engineering standard](docs/dsp/STANDARD.md).
+See the [sign-off and open engineering items](docs/dsp/halo/SIGNOFF.md)
+for compatibility, regression results and remaining release checks.
+
+### v0.9.82-J - HALO headroom, alias suppression and performance
+
+Existing presets with Uni-Vibe will play quieter. The Chorus wet path is
+trimmed by 5.19 dB and Vibrato by 8.52 dB. HALO now limits high-frequency
+drive in the nonlinear stages and uses fewer internal steps at high sample
+rates. See the [measurements and listening notes](docs/dsp/halo/OPTIMIZATION.md).
+
+### v0.9.82-I - HALO scientific measurement and regression testing
+
+Adds automated buffer, clock, real-time and spectral checks.
+See the [qualification record](docs/dsp/halo/QUALIFICATION.md) for
+measurements and remaining headroom, aliasing and timing concerns.
+
+### v0.9.82-H - HALO Stereo Auto-Pan and shared modulation engine
+
+Mono-safe now preserves the stereo sum even with different inputs.
+Power keeps movement level on equal inputs at partial Mix. Leave headroom
+for hard pans. See [pan laws, listening settings and clock tests](docs/dsp/halo/PAN.md).
+
+### v0.9.82-G - HALO Harmonic Tremolo development build
+
+Harmonic now uses the Super 6G4-A bass and treble networks with opposing
+modulation. Try Sine at 4 Hz, 65% Depth, 650 Hz Crossover and 100% Mix.
+See the [filter measurements and voicing choices](docs/dsp/halo/HARMONIC.md).
+
+### v0.9.82-F - HALO Tube Bias Tremolo development build
+
+Tube Bias now models a pair of 6V6s with a shared moving grid bias.
+Try Sine at 4 Hz, 65% Depth and 100% Mix. Raise Depth to hear the
+stronger effect near cutoff. See the [circuit assumptions and tests](docs/dsp/halo/BIAS.md).
+
+### v0.9.82-E - HALO Optical Tremolo development build
+
+Optical Tremolo now models neon switching, photocell recovery and a variable shunt. Try Sine at 4 Hz, 65% Depth and 100% Mix. See the [model assumptions and validation](docs/dsp/halo/TREMOLO.md).
+
+### v0.9.82-D - HALO Uni-Vibe development build
+
+HALO now uses four distinct optical responses, frequency-prewarped phase stages and asymmetric saturation. Select **Mod / HALO / Uni-Vibe**. Start with Midnight Swirl and compare Chorus with Vibrato at 100% Mix. Depth controls motion. To hear the dry guitar, turn Mix down.
+
+Existing settings recall unchanged, but presets using Uni-Vibe will sound different. The [engineering report](docs/dsp/halo/IMPLEMENTATION.md) describes the simulation checks, estimated optical and saturation parameters and remaining listening work. This build has not been calibrated against a physical pedal.
+
+### v0.9.81 - HALO vintage modulation
+
+Choose **Library / Mod / HALO**. Try Brown Tide for harmonic tremolo or Midnight Swirl for four-stage Uni-Vibe. These circuit-inspired models have not been calibrated against a specific hardware unit.
+
+- **Effect** selects Optical Tremolo, Bias Tremolo, Harmonic Tremolo, Uni-Vibe or Auto-Pan. Crossover, Vibe Mode and Pan Law appear only for their respective effects. For pure vibrato select Uni-Vibe, Vibrato and 100% Mix.
+- **Pulse** sets waveform and clock. Free uses Rate. In Tap mode click Tap once per quarter note. HALO averages four intervals and starts a new sequence after two seconds. Host follows tempo and playback PPQ when available, falling back to Rate without tempo. Both timed modes use Division (T for triplet, D for dotted).
+- **Pedal** targets Rate (Free clock), Depth or Mix. Use MIDI Learn on Expression and move the pedal. Heel and Toe are percentages of the range. Swap them to reverse the sweep.
+- **Auto-pan** defaults to Mono-safe for mono guitar on both channels. It preserves the sum with up to 6 dB extra peak level on one side. Leave headroom or select Power for equal-power panning, which can lose 3 dB in mono at the extremes. With different left and right material, the balance affects the sum under either law.
 
 ### v0.9.8 — DSP and real-time performance
 

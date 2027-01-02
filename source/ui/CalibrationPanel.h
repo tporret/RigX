@@ -18,7 +18,8 @@ private:
     size_t index=0;
     juce::ComboBox profile;
     juce::TextButton check{"Check 10 s"};
-    juce::Label info,peak;
+    juce::Label info,peak,outputPeak;
+    float heldPeak=0;
     bool measuring=false,finished=false;
     float progress=0;
 };

@@ -5,10 +5,21 @@
 
 namespace rigx
 {
+enum class InputReference { metadata, manual, off, legacy };
+enum class OutputReference { raw, calibrated, normalized };
+enum class CaptureRoute { sum, left, right, dual };
+
 struct ModelSettings
 {
     juce::String profileId; // Message thread only. Numeric calibration is authoritative.
     std::atomic<float> inputDb { 0 }, outputDb { 0 }, interfaceDbu { 12 }, captureDbu { 12 };
+    std::atomic<InputReference> inputRef{InputReference::metadata};
+    std::atomic<OutputReference> outputRef{OutputReference::raw};
+    std::atomic<float> manualDbu{12}, outputDbu{0}, loudnessDb{0};
+    std::atomic<bool> hasInput{false}, hasOutput{false}, hasLoudness{false};
+    std::atomic<CaptureRoute> route { CaptureRoute::sum };
+    std::atomic<bool> dcBlock{false};
+    std::atomic<float> foundryPeak{0};
     std::atomic<bool> gateEnabled { false };
     std::atomic<float> pedalMix{1},drive{0},level{0},bass{0},treble{0};
     std::atomic<float> lowDb { 0 }, highDb { 0 };
@@ -26,7 +37,10 @@ public:
     void collect();
 
 private:
-    void render(Capture&, float*, int) noexcept;
+    void render(Capture&, int, int, int) noexcept;
+    InputReference inputRef{};
+    OutputReference outputRef{};
+    float interfaceDb=12, manualDb=12;
     ModelSettings& controls;
     GateNode gate;
     const bool pedal;
@@ -38,7 +52,11 @@ private:
     juce::AudioBuffer<float> delay;
     int cursor = 0;
     juce::SmoothedValue<float> inputGain, outputGain, lowGain, highGain, fade;
-    float low = 0, coefficient = 0;
+    juce::SmoothedValue<float> leftWeight, stereoMix;
+    bool initialRoute=true, rightRunning=false;
+    float low = 0, rightLow=0, coefficient = 0;
+    double dcCoefficient=0;
+    bool dcEnabled=false;
     double sampleRate = 0;
 };
 }

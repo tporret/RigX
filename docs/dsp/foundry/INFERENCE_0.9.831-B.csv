@@ -1,0 +1,5 @@
+fixture,internal_width,peak_error,relative_rms
+synthetic,3,4.88013e-07,1.14481e-06
+synthetic,8,1.3411e-07,3.47193e-07
+local_di,3,9.28063e-07,7.96901e-07
+local_di,8,2.98023e-07,2.57491e-07

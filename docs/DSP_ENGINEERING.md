@@ -505,3 +505,151 @@ for improved load agreement and elimination of observed period-two behavior.
 The 48 kHz/64 isolated median was 31.2 µs vs 29.9 µs in A, an indicative
 comparison across runs. The separate whole-rig probe recorded 452.5 µs at
 96 kHz/32, over 333.3 µs at the block 600 NAM reload. Keep the B issue open.
+
+## 2026-12-31 | 0.9.82-A HALO source audit and baseline
+
+Adopt the [analog engineering standard](dsp/ENGINEERING_STANDARD.md) and
+[measurement protocol](dsp/VALIDATION_STANDARD.md). The [source audit](dsp/halo/RESEARCH.md)
+identifies a 1000-fold discrepancy in the third phasing capacitor.
+The [baseline and procedure](dsp/halo/VALIDATION.md) preserve the prior
+carrier, phase and gain behavior for review before any model change.
+Production DSP and latency are unchanged. LTspice passed the desktop divider check. Restricted runner execution remains open.
+
+## 2026-12-31 | 0.9.82-B Uni-Vibe reconstruction
+
+The [fixed-light bridge and simulation record](dsp/halo/CIRCUITS.md) covers
+four phase stages, two capacitor interpretations and independent resistance
+test cases. Desktop LTspice agreed with the equations at all 4,025 complex
+response points. Retain the 470 pF DAFx reference. No production changes.
+The optical trajectories and physical pedal response remain unvalidated.
+
+## 2026-12-31 | 0.9.82-C HALO optical dynamics
+
+[Model, estimates and transient comparison](dsp/halo/OPTICS.md). The offline
+C++ bank agrees with a behavioral LTspice reference within 0.038% resistance
+error across five rates. The Phase B bridge passed 1,920 snapshots. Release
+CTest passed 96/96. Dynamic hardware calibration and production integration
+remain open. Production DSP, CPU and latency are unchanged.
+
+## 2026-12-31 | 0.9.82-D Uni-Vibe integration
+
+[Implementation, measurements and open risks](dsp/halo/IMPLEMENTATION.md).
+The live HALO node uses the Phase B bridge and Phase C optical model.
+98/98 Release tests passed. Fixed delay remains zero. HALO tail allowance
+is four seconds. Keep high-rate CPU optimization and listening review open.
+
+
+## 2026-12-31 - HALO 0.9.82-E
+
+[Optical Tremolo](dsp/halo/TREMOLO.md) passed the behavioral LTspice comparison across five sample rates and all 99 Release tests passed. Hardware calibration remains open.
+
+## 2026-12-31 - HALO 0.9.82-F
+
+[Tube Bias Tremolo](dsp/halo/BIAS.md) uses an analytical push-pull transfer
+and a common grid lag. A 501-point LTspice fixture checks three drive
+levels at five sample rates. The tube parameters are extrapolated from
+a lower-voltage data sheet operating point. Hardware calibration remains open.
+
+## 2026-12-31 - HALO 0.9.82-G
+
+[Harmonic Tremolo](dsp/halo/HARMONIC.md) models the loaded 6G4-A
+frequency split. LTspice checks both branches and their sum and
+difference. HALO applies its own carrier compensation and depth law.
+
+## 2026-12-31 - HALO 0.9.82-H
+
+[Stereo Auto-Pan and shared modulation](dsp/halo/PAN.md) covers unequal
+stereo, partial Mix, transport changes, tap boundaries and expression.
+The new equations supersede the Phase A pan analysis for this build.
+
+## 2026-12-31 - HALO 0.9.82-I
+
+[Qualification procedure](dsp/halo/QUALIFICATION.md) and
+[measurement report](dsp/halo/qualification/HALO-0.9.82-I.html).
+The regression baseline preserves Phase H voicing. Review true peak,
+high-frequency foldback and short-buffer timing before release.
+
+## 2026-12-31 - HALO 0.9.82-J
+
+[Optimization record](dsp/halo/OPTIMIZATION.md). The Phase I data remain
+available as an independent reference. Regression now checks the current
+outputs and requires fold reduction, normalized response and harmonic
+continuity against the Phase I measurements.
+
+## 2026-12-31 - HALO 0.9.82-K
+
+Accepted the Phase J voicing for development after the owner's Uni-Vibe
+listening review. All 106 Release tests passed. The [sign-off](dsp/halo/SIGNOFF.md)
+records compatibility, the frozen reference set and unresolved risks.
+Use the [family standard](dsp/STANDARD.md) for FORGE and later families.
+Public release remains deferred.
+
+## 2027-01-01 - FORGE 0.9.83-A
+
+[Source audit and review](dsp/forge/AUDIT.md) against 1c7a292. All 5,318
+historical response rows matched. The new idle test checked 72 normalized
+operating points. All 107 Release tests passed. Preserve the current
+runtime while selecting a 6L6GC model against published AB1 data.
+The normalized table has no established physical current calibration.
+
+## 2027-01-01 | FORGE 0.9.83-K
+
+[Development sign-off](dsp/forge/SIGNOFF.md) accepted the Phase J 6L6GC
+pentode / long-tailed pair path with both loads. Six owner listening
+approvals and 120/120 Release tests passed. The next family is FOUNDRY.
+
+## 0.9.831-A | FOUNDRY source audit
+
+[Source audit and native-rate baseline](dsp/foundry/AUDIT.md). Windows
+x64 Release passed 121/121 tests. Seven tagged fixtures matched the
+pinned core at 48 kHz. Two legacy examples lack a usable rate. No
+production audio or preset changes in this phase.
+
+## 0.9.831-B | FOUNDRY neural inference and channel isolation
+
+[Inference measurements and routing contract](dsp/foundry/INFERENCE.md).
+Both A2 widths passed synthetic and guitar DI comparisons. Legacy Mono Sum
+and three additional channel modes passed graph tests. Restoring the
+equal-latency AIDA-X/NAM crossfade resolved a model swap regression.
+Windows x64 Release passed 124/124 tests. Calibration is next.
+
+## 0.9.831-C | FOUNDRY metadata and output fidelity
+
+[Gain contract and tests](dsp/foundry/CALIBRATION.md). Windows x64
+Release passed 124/124 including the extended RigXCalibration test.
+New slots use Metadata and Raw. Existing rigs recall Legacy and Raw.
+Check Linear IR conversion separately during sample-rate qualification.
+
+## 0.9.831-D | FOUNDRY sample rate conversion and latency
+
+[Measurement protocol and results](dsp/foundry/RATES.md). All 125
+Windows x64 Release tests passed. Nine converted rate pairs met the
+probe limits. Graph latency and bypass alignment passed six pairs.
+A one-tap Linear model matched upstream Core at five rates.
+
+## 0.9.831-E | FOUNDRY signal integrity
+
+[Signal path, DC management and measurements](dsp/foundry/INTEGRITY.md).
+Windows x64 Release passed 126/126 tests. Neutral A2 graph output
+matched the independent capture render on both channels of the DI
+comparison. The optional 5 Hz DC blocker defaults off.
+
+## 0.9.831-F | FOUNDRY real-time safety and recall
+
+[Lifecycle and timing results](dsp/foundry/LIFECYCLE.md). Release
+passed 127/127. Tested concurrent model replacement, load supersession,
+rate recovery and missing-asset delay preservation. DAW recall waits
+for worker preparation on the message thread.
+
+## 0.9.831-G | FOUNDRY routing and regression
+
+[Routing matrix and timing](dsp/foundry/ROUTING.md). Windows x64
+Release passed 129/129. All 60 routing probes passed. Isolated FOUNDRY
+met all measured deadlines. Eight full-chain misses at 96 kHz remain
+open for live-host investigation.
+
+## 0.9.831-H | FOUNDRY development sign-off
+
+[Listening review and technical decision](dsp/foundry/SIGNOFF.md).
+Seven owner approvals and 130/130 Release tests passed. Carry the
+full-chain 96 kHz timing investigation into 0.9.833. BAFFLE is next.

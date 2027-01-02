@@ -331,6 +331,25 @@ std::vector<Binding> collectBindings(GraphEngine& graph, std::size_t i, BuiltInT
         knob("Low", m.lowDb, -12, 12, " dB");
         knob("High", m.highDb, -12, 12, " dB");
         toggle("Gate", m.gateEnabled);
+        if(type==BuiltInType::nam) {
+            const juce::StringArray modes{"Mono Sum","Mono Left","Mono Right","Dual Mono"};
+            auto& route=m.route;
+            list.push_back({"channelMode","Channels","selector",modes,
+                [&route]{ return float(route.load())/3.f; },
+                [&route](float v){ route=static_cast<CaptureRoute>(juce::jlimit(0,3,juce::roundToInt(v*3))); },
+                [&route,modes]{ return modes[int(route.load())]; }});
+            auto selector=[&]<typename T>(const char* id,const char* label,std::atomic<T>& param,juce::StringArray names){
+                const int last=names.size()-1;
+                list.push_back({id,label,"selector",names,
+                    [&param,last]{return float(param.load())/float(last);},
+                    [&param,last](float v){param=static_cast<T>(juce::jlimit(0,last,juce::roundToInt(v*last)));},
+                    [&param,names]{return names[int(param.load())];}});
+            };
+            selector("inputReference","Input Cal",m.inputRef,{"Metadata","Manual","Off","Legacy"});
+            knob("Send Ref",m.manualDbu,-24,36," dBu");
+            selector("outputReference","Output Mode",m.outputRef,{"Raw","Calibrated","Normalized"});
+            toggle("DC Block",m.dcBlock);
+        }
     }
     return list;
 }
@@ -361,7 +380,7 @@ namespace
 const juce::StringArray kinds { "empty", "gate", "dualIR", "splitter", "mixer", "nam", "aidax", "hosted",
                                 "squeeze", "lift", "verdant", "riot", "velvet", "contour",
                                 "yellowDrive", "chainsaw", "blueChorus", "dimension", "jetFlange",
-                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze", "twin", "sculpt", "ember", "timber", "powerAmp" };
+                                "warmPhase", "bucketDelay", "looper", "ambientFdnVerb", "microPitchDelay", "crystalsReverseDelay", "ceiling", "flux", "nebula", "transpose", "ethereal", "silence", "namPedal", "irReverb", "patina", "fracture", "bigSqueeze", "twin", "sculpt", "ember", "timber", "powerAmp", "halo" };
 
 std::vector<Binding> routingControls(GraphEngine& graph, const RoutingPlan& plan)
 {
@@ -443,6 +462,18 @@ juce::var RigSerializer::snapshot(GraphEngine& graph)
         juce::var item(new juce::DynamicObject());
         auto& obj = *item.getDynamicObject();
         obj.setProperty("type", kinds[int(s.type)]);
+        // Record capture provenance. A replacement model supplies its own references.
+        if(s.type==BuiltInType::nam) {
+            const auto& m=graph.models[i];
+            const auto& slot=graph.modelSlots[i];
+            if(slot.node) {
+                obj.setProperty("captureLatency",slot.node->latencySamples());
+                obj.setProperty("captureHostHz",slot.installedRate);
+            }
+            if(m.hasInput) obj.setProperty("input_level_dbu",double(m.captureDbu.load()));
+            if(m.hasOutput) obj.setProperty("output_level_dbu",double(m.outputDbu.load()));
+            if(m.hasLoudness) obj.setProperty("loudness",double(m.loudnessDb.load()));
+        }
         if(s.type==BuiltInType::nam && graph.models[i].profileId.isNotEmpty())
             obj.setProperty("interfaceProfile",graph.models[i].profileId);
         obj.setProperty("bypassed", bool(s.bypassed));
@@ -538,6 +569,7 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
         juce::PluginDescription plugin;
         std::unique_ptr<HostedEffect> effect;
         std::unique_ptr<SlotProcess> cabinet;
+        std::future<std::unique_ptr<Capture>> loading;
         std::unique_ptr<Capture> model;
         bool missing=false;
         std::vector<Binding> controls;
@@ -559,7 +591,7 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
         const auto& s = graph.slots[i];
         const auto kind = kinds.indexOf(item["type"].toString());
         if (kind < 0 || kind == 3 || kind == 4 || ! item["bypassed"].isBool()
-            || graph.modelSlots[i].loading.valid())
+            || (!hostRecall && graph.modelSlots[i].loading.valid()))
             return juce::Result::fail("Invalid or busy slot " + juce::String(int(i + 1)));
         p.type = static_cast<BuiltInType>(kind);
         p.parameters=item["parameters"];
@@ -648,22 +680,11 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                     || graph.hostRate.load() <= 0)
                     return juce::Result::fail("Missing or incompatible asset: " + a);
                 p.replace |= p.a != s.fileA || p.b != s.fileB;
-                if (model && graph.modelSlots[i].installedRate != graph.hostRate.load())
+                if (model && graph.modelSlots[i].installedEpoch != graph.rateEpoch.load())
                     p.replace = true;
                 if (hostRecall && p.replace && model)
                 {
-                    // A DAW can start rendering as soon as recall returns.
-                    try
-                    {
-                        p.model=loadCapture(std::filesystem::path(a.toWideCharPointer()),
-                                            nam,graph.hostRate.load(),512);
-                    }
-                    catch (const std::exception& e)
-                    {
-                        juce::Logger::writeToLog(juce::String::fromUTF8(e.what()));
-                        p.missing=true;
-                        continue;
-                    }
+                    p.loading=graph.queueCapture(p.type,p.a,graph.hostRate.load());
                 }
                 if (p.replace && p.type == BuiltInType::dualIR)
                 {
@@ -690,6 +711,23 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                 entry->setProperty("value",spatialControls[j].normal());
                 p.parameters.append(juce::var(entry));
             }
+        }
+        if(p.type==BuiltInType::nam) {
+            // Missing controls must reset even on an already loaded slot.
+            p.parameters=p.parameters.clone();
+            auto migrate=[&](const char* id,double value) {
+                const auto& entries=*p.parameters.getArray();
+                for(const auto& entry:entries) if(entry["id"].toString()==id) return;
+                auto* entry=new juce::DynamicObject();
+                entry->setProperty("id",id);
+                entry->setProperty("value",value);
+                p.parameters.append(juce::var(entry));
+            };
+            migrate("channelMode",0.);
+            migrate("inputReference",1.); // Legacy, including the old +12 dBu fallback
+            migrate("Send Ref",.6);
+            migrate("outputReference",0.);
+            migrate("DC Block",0.);
         }
         if(p.type==BuiltInType::silence && p.parameters.size()==6) {
             p.parameters=p.parameters.clone();
@@ -746,6 +784,25 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
             ids.add(id);
         }
     }
+    // Model preparation runs on the worker. DAW recall must be render-ready on
+    // return, so only the message thread joins, before changing the live graph.
+    if(hostRecall) {
+        for(auto& p:pending) if(p.loading.valid()) {
+            try { p.model=p.loading.get(); }
+            catch(const std::exception& e) {
+                juce::Logger::writeToLog(juce::String::fromUTF8(e.what()));
+                p.missing=true;
+            }
+            if(p.model && p.model->sampleRate!=graph.hostRate.load())
+                return juce::Result::fail("Audio rate changed during recall.");
+        }
+        for(auto& slot:graph.modelSlots) {
+            if(slot.node && slot.installedEpoch==graph.rateEpoch.load())
+                slot.result=juce::Result::ok();
+            slot.loading={};
+            slot.superseded=false;
+        }
+    }
     const bool relocating = std::any_of(graph.getSlots().begin(),graph.getSlots().end(),
         [](const auto& slot) { return slot.type == BuiltInType::looper; });
     if (auto r = graph.applyPlan(std::move(plan), GraphEngine::slotCount, true); r.failed())
@@ -760,7 +817,15 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
         const auto& item = slots[int(i)];
         if (p.missing)
         {
-            if (!graph.replaceSlot(i,nullptr)) return juce::Result::fail("Cannot retain missing block.");
+            // A model-less node supplies only its prepared dry delay. Never
+            // trust arbitrary allocation sizes or reuse frames at another rate.
+            std::unique_ptr<ModelNode> dry;
+            const auto saved=item["captureLatency"];
+            const auto hz=item["captureHostHz"];
+            if(p.type==BuiltInType::nam && saved.isInt() && int(saved)>0 && int(saved)<=32768
+               && (hz.isDouble() || hz.isInt()) && double(hz)==graph.hostRate.load())
+                dry=std::make_unique<ModelNode>(graph.models[i],graph.gates[i],graph.inputTap,int(saved));
+            if (!graph.replaceSlot(i,std::move(dry))) return juce::Result::fail("Cannot retain missing block.");
             graph.slots[i].occupied=true;
             graph.slots[i].unavailable=item.clone();
             graph.setSlotBypassed(i,bool(item["bypassed"]));
@@ -777,17 +842,8 @@ juce::Result RigSerializer::restore(const juce::var& data, GraphEngine& graph,bo
                     graph.effects[i].spatial.detail=float(entry["value"])>=.5f;
         if (p.model)
         {
-            const auto rate=p.model->sampleRate;
-            auto node=std::make_unique<ModelNode>(graph.models[i],graph.gates[i],graph.inputTap,p.model->latency,p.type==BuiltInType::namPedal);
-            auto* raw=node.get();
-            node->publish(std::move(p.model));
-            if (!graph.replaceSlot(i,std::move(node))) return juce::Result::fail("Cannot install model.");
-            graph.modelSlots[i].node=raw;
-            graph.modelSlots[i].installedRate=rate;
-            graph.modelSlots[i].result=juce::Result::ok();
-            graph.slots[i].type=p.type;
-            graph.slots[i].fileA=p.a;
-            graph.startTimerHz(60);
+            if(auto result=graph.installCapture(i,p.type,p.a,std::move(p.model)); result.failed())
+                return result;
         }
         else if (p.cabinet)
         {

@@ -1,0 +1,17 @@
+FORGE E1 isolated low frequency test
+Vgen gen 0 SINE(0 1400 20)
+Rgen gen pri 6600
+Rprimary pri leak 160.5
+Lleak leak core 47.2m Rser=0
+Gflux 0 flux core 0 1
+Cflux flux 0 1
+Rdrift flux 0 100
+Bmag core 0 I=V(flux)/1220*(1+0*pow(abs(V(flux))/5,8))
+Rsecondary core out 247.5
+Rdummy out 0 6600
+Bvolts sec 0 V=V(out)/sqrt(825)
+Bamps amps 0 V=V(core,out)/(0.30*sqrt(825))
+.options plotwinsize=0 numdgt=15 reltol=1e-6
+.save V(pri) V(core) V(flux) V(sec) V(amps)
+.tran 0 500m 0 20u
+.end

@@ -170,12 +170,19 @@ private:
     std::atomic<bool> masterOn{false};
     std::atomic<float> masterGr{0};
     bool masterRunning=false;
+    std::future<std::unique_ptr<Capture>> queueCapture(BuiltInType,juce::File,double);
+    juce::Result installCapture(std::size_t,BuiltInType,juce::File,std::unique_ptr<Capture>);
+    // Detect rate changes even when the host switches back between message ticks.
+    double lastPreparedRate=0;
+    std::atomic<std::uint64_t> rateEpoch{0};
     struct ModelSlot
     {
         ModelNode* node = nullptr;
         BuiltInType requested = BuiltInType::empty;
         juce::File file;
         double installedRate = 0;
+        std::uint64_t installedEpoch=0, attemptedEpoch=0;
+        bool superseded=false;
         std::future<std::unique_ptr<Capture>> loading;
         juce::Result result = juce::Result::fail("No model selected.");
     };

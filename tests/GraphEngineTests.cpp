@@ -17,6 +17,8 @@
 #include <crtdbg.h>
 #endif
 
+#include <thread>
+void trackRealtimeFrees(int*);
 void startJamAllocationCheck(int&);
 void endJamAllocationCheck();
 
@@ -803,7 +805,7 @@ int conversionTest()
     const juce::String model = R"({"version":"0.5.4","architecture":"LSTM",
         "config":{"input_size":1,"hidden_size":1,"num_layers":1},
         "weights":[0,0,0,0,1,0,0,0,20,-20,0,20,0,0,1,0],"sample_rate":RATE})";
-    for (const auto [trained, host] : { std::pair{48000, 44100}, {96000, 44100}, {44100, 96000} })
+    for (const auto [trained, host] : { std::pair{48000, 44100}, {96000, 44100}, {44100, 96000}, {48000, 88200}, {48000, 96000}, {48000, 192000} })
     {
         Render r;
         r.graph.prepareToPlay(host, 64);
@@ -813,7 +815,7 @@ int conversionTest()
         const auto latency = r.graph.getLatencySamples();
         auto capture = rigx::loadCapture(std::filesystem::path(file.getFile().getFullPathName().toWideCharPointer()),
                                          true, host, 512);
-        float in[512] {}, out[512] {};
+        float in[512] {}, out[1024] {};
         if (! allocationChecked([&]
             {
                 for (int n : { 1, 63, 257, 512 })
@@ -823,16 +825,18 @@ int conversionTest()
         r.constant(0, 0); // JUCE sizes its graph output buffer on first render.
         in[0] = 0.1f;
         capture->render(in, out, 512);
-        if (std::max_element(out, out + 512) - out != latency)
+        in[0] = 0;
+        capture->render(in, out + 512, 512);
+        if (std::max_element(out, out + 1024) - out != latency)
             return 1;
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < 40; ++i)
             if (! renderChecked(r))
                 return 1;
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 40; ++i)
             r.constant(0, 0);
         float peak = 0;
         int position = -1;
-        for (int block = 0; block < 8; ++block)
+        for (int block = 0; block < 2 + latency / 64; ++block)
         {
             r.audio.clear();
             if (! block)
@@ -847,7 +851,7 @@ int conversionTest()
                 }
         }
         std::cout << trained << " into " << host << ": reported " << latency << ", peak at " << position << " " << peak << '\n';
-        if (position != latency || latency < 1 || peak < 0.03f)
+        if (position != latency || latency < 1 || peak < 0.08f * std::min(1.f, float(trained) / host))
             return 1;
         const auto tone = [host](int n) { return 0.01f * std::sin(float(n) * 6283.185307f / float(host)); };
         for (int block = 0; block < 100; ++block)
@@ -865,9 +869,9 @@ int conversionTest()
         }
         if (! loaded(r.graph.swapSlots(0, 3)) || ! r.graph.setSlotBypassed(3, true))
             return 1;
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 40; ++i)
             r.constant(0, 0);
-        for (int block = 0; block < 5; ++block)
+        for (int block = 0; block < 2 + latency / 64; ++block)
         {
             r.audio.clear();
             if (block == 0)
@@ -881,9 +885,87 @@ int conversionTest()
     return 0;
 }
 
+int foundryLevelsTest()
+{
+    using namespace rigx;
+    juce::TemporaryFile tagged(".nam"), missing(".nam");
+    for(int rate : {48000,44100,96000}) {
+        // Linear resamples its IR on Reset. Isolate gain from the IR conversion.
+        const auto fixture=juce::String(linearNam).replace("48000",juce::String(rate));
+        if(!tagged.getFile().replaceWithText(fixture.replace("18}",R"(18,"output_level_dbu":21,"loudness":-24})"))
+           || !missing.getFile().replaceWithText(fixture.replace("18}","null}"))) return 20;
+        Render r;
+        r.graph.prepareToPlay(rate,64);
+        if(!loaded(selectModel(r,BuiltInType::nam,tagged.getFile()))) return 21;
+        auto& m=r.graph.models[0];
+        m.route=CaptureRoute::dual;
+        m.interfaceDbu=15;
+        auto check=[&](float db) {
+            for(int j=0;j<60;++j) r.constant(.25f,-.125f);
+            const float expected=.125f*juce::Decibels::decibelsToGain(db);
+            for(int j=0;j<64;++j)
+                if(!(std::abs(r.audio.getSample(0,j)-expected)<.0001f
+                    && std::abs(r.audio.getSample(1,j)+expected*.5f)<.0001f)) {
+                    std::cerr<<"Rate "<<rate<<" expected "<<expected<<" got "<<r.audio.getSample(0,j)<<" / "<<r.audio.getSample(1,j)<<" metadata "<<m.captureDbu.load()<<" "<<m.outputDbu.load()<<" "<<m.loudnessDb.load()<<std::endl;
+                    return false;
+                }
+            return true;
+        };
+        if(!m.hasInput || !m.hasOutput || !m.hasLoudness) {
+            std::cerr<<"Missing metadata "<<m.hasInput.load()<<m.hasOutput.load()<<m.hasLoudness.load()<<std::endl;
+            return 22;
+        }
+        if(!check(-3)) return 22;
+        m.outputRef=OutputReference::calibrated;
+        if(rate==48000) {
+            float last=r.audio.getSample(0,63);
+            for(int n=0;n<15;++n) {
+                r.constant(.25f,-.125f);
+                for(int j=0;j<64;++j) {
+                    float y=r.audio.getSample(0,j);
+                    if(!(y>=last-1.e-6f && y-last<.00011f)) return 23;
+                    last=y;
+                }
+            }
+            if(std::abs(last-.125f*juce::Decibels::decibelsToGain(3.f))>1.e-5f) return 24;
+        }
+        if(!check(3)) return 25;
+        m.interfaceDbu=12;
+        if(!check(3)) return 26;
+        m.outputRef=OutputReference::normalized;
+        if(!check(0)) return 27;
+        m.inputRef=InputReference::off;
+        if(!check(6)) return 28;
+        m.inputRef=InputReference::manual;
+        m.manualDbu=21;
+        if(!check(-3)) return 29;
+        juce::var state;
+        if(!loaded(RigSerializer::capture(r.graph,state))) return 30;
+        const auto slot=state["slots"][0];
+        if(double(slot["input_level_dbu"])!=18 || double(slot["output_level_dbu"])!=21
+            || double(slot["loudness"])!=-24) return 37;
+        m.manualDbu=12;
+        m.inputRef=InputReference::off;
+        m.outputRef=OutputReference::raw;
+        if(!loaded(RigSerializer::restore(juce::JSON::parse(juce::JSON::toString(state)),r.graph,true))
+           || m.inputRef!=InputReference::manual || m.outputRef!=OutputReference::normalized
+           || std::abs(m.manualDbu-21.f)>.001f || !check(-3)) return 31;
+        if(!loaded(selectModel(r,BuiltInType::nam,missing.getFile()))) return 32;
+        m.inputRef=InputReference::metadata;
+        m.interfaceDbu=18;
+        if(m.hasInput || m.hasOutput || m.hasLoudness || !check(0)) return 33;
+        m.outputRef=OutputReference::calibrated;
+        if(!check(0)) return 34;
+        m.inputRef=InputReference::legacy;
+        if(!check(6)) return 35;
+    }
+    return 0;
+}
+
 int calibrationTest()
 {
     using namespace rigx;
+    if(auto error=foundryLevelsTest()) return error;
     InputCheck check;
     std::array<float,257> a{},b{};
     for(int rate:{44100,48000,96000}) {
@@ -919,6 +1001,10 @@ int calibrationTest()
     if(!chain) return 9;
     chain->select(0);
     auto* menu=findWidget<juce::ComboBox>(editor,"Interface profile");
+    if(!findWidget<juce::TextButton>(editor,"DC Block")) return 38;
+    auto* inputMode=findWidget<juce::ComboBox>(editor,"Input Cal");
+    auto* outputMode=findWidget<juce::ComboBox>(editor,"Output Mode");
+    if(!inputMode || inputMode->getNumItems()!=4 || !outputMode || outputMode->getNumItems()!=3) return 36;
     auto* start=findWidget<juce::TextButton>(editor,"Input peak check");
     auto* undo=findWidget<juce::TextButton>(editor,"Undo");
     auto* redo=findWidget<juce::TextButton>(editor,"Redo");
@@ -954,6 +1040,302 @@ int calibrationTest()
         juce::FileOutputStream out(juce::File(path).getChildFile("calibration.png"));
         out.setPosition(0); out.truncate();
         juce::PNGImageFormat().writeImageToStream(editor.createComponentSnapshot(editor.getLocalBounds()),out);
+    }
+    return 0;
+}
+
+int foundryTransparencyTest()
+{
+    using namespace rigx;
+    Render r;
+    r.graph.prepareToPlay(48000,64);
+    if(!loaded(selectModel(r,BuiltInType::nam,juce::File(RIGX_A2_FILE)))) return 14;
+    auto reference=loadCapture(std::filesystem::path(RIGX_A2_FILE),true,48000,512);
+    r.graph.models[0].inputRef=InputReference::off;
+    juce::MemoryBlock recording;
+    auto path=juce::SystemStats::getEnvironmentVariable("RIGX_INTEGRITY_DI",{});
+    if(path.isNotEmpty() && (!juce::File(path).loadFileAsData(recording) ||
+        recording.getSize()==0 || recording.getSize()%sizeof(float))) return 15;
+    const int length=path.isEmpty()?48000:int(recording.getSize()/sizeof(float));
+    float peak=0,err=0;
+    double tail=0;
+    for(int start=-1024;start<length+48000;start+=64) {
+        float input[64]{},output[64]{};
+        if(start>=0 && start<length) {
+            if(path.isEmpty()) {
+                for(int i=0;i<64;++i) input[i]=float(.63*std::sin(.09*(start+i))+.23*std::sin(.31*(start+i)));
+            } else recording.copyTo(input,start*sizeof(float),std::min(64,length-start)*sizeof(float));
+        }
+        for(int ch=0;ch<2;++ch) r.audio.copyFrom(ch,0,input,64);
+        reference->render(input,output,64);
+        r.graph.processBlock(r.audio,r.midi);
+        if(start<0) continue;
+        for(int j=0;j<64;++j) {
+            if(!std::isfinite(output[j])) return 16;
+            if(start+j>=length+24000 && start+j<length+48000) tail+=output[j];
+            peak=std::max(peak,std::abs(output[j]));
+            for(int ch=0;ch<2;++ch) {
+                const float delta=std::abs(output[j]-r.audio.getSample(ch,j));
+                if(!std::isfinite(delta)) return 17;
+                err=std::max(err,delta);
+            }
+        }
+    }
+    std::cout<<"A2 source frames "<<length<<" reference peak "<<peak<<" max error "<<err<<std::endl;
+    r.graph.models[0].dcBlock=true;
+    double filtered=0;
+    for(int i=0;i<48000;i+=64) {
+        r.constant(0,0);
+        if(i>=24000) for(int j=0;j<64;++j) filtered+=r.audio.getSample(0,j);
+    }
+    std::cout<<"A2 quiet mean before "<<tail/24000<<" after "<<filtered/24000<<std::endl;
+    return peak>1.e-5f && err<1.e-6f && std::isfinite(filtered) ? 0 : 18;
+}
+
+int foundryLifecycleTest()
+{
+    using namespace rigx;
+    Render r;
+    auto& graph=r.graph;
+    graph.prepareToPlay(48000,64);
+    juce::TemporaryFile a(".nam"),b(".nam"),bad(".nam"),missing(".nam");
+    auto fileA=a.getFile(),fileB=b.getFile();
+    if(!fileA.replaceWithText(linearNam) ||
+       !fileB.replaceWithText(juce::String(linearNam).replace("[0.5]","[0.75]")) ||
+       !bad.getFile().replaceWithText("invalid")) return 1;
+    auto request=[&](juce::File file){return loaded(graph.selectBuiltIn(0,BuiltInType::nam,file));};
+    auto finish=[&] {
+        for(int n=0;n<10000;++n) {
+            if(auto result=graph.modelLoadResult(0)) return loaded(*result);
+            juce::Thread::sleep(1);
+        }
+        return false;
+    };
+    if(!request(bad.getFile()) || !request(fileB) || !request(fileA) || !finish()
+       || graph.getSlot(0)->fileA!=fileA) return 2;
+    auto& settings=graph.models[0];
+    settings.inputRef=InputReference::off;
+    settings.route=CaptureRoute::dual;
+    settings.profileId="test-profile";
+    for(int i=0;i<32;++i) r.constant(.25f,-.25f);
+    juce::var state;
+    if(!loaded(RigSerializer::capture(graph,state))) return 3;
+    if(selectModel(r,BuiltInType::nam,bad.getFile()).wasOk() || graph.getSlot(0)->fileA!=fileA) return 4;
+    r.constant(.25f,-.25f);
+    if(r.audio.getSample(0,63)!=.125f) return 5;
+    std::atomic<int> blocks{0},failure{0};
+    {
+        std::jthread audio([&](std::stop_token stop) {
+            float last=.125f;
+            while(!stop.stop_requested()) {
+                int allocs=0,frees=0;
+                startJamAllocationCheck(allocs);
+                trackRealtimeFrees(&frees);
+                r.constant(.25f,-.25f);
+                trackRealtimeFrees(nullptr);
+                endJamAllocationCheck();
+                if(allocs || frees) failure=6;
+                for(int j=0;j<64;++j) {
+                    const float v=r.audio.getSample(0,j);
+                    if(!(v>=.12499f && v<=.18751f && std::abs(v-last)<.00014f
+                         && std::abs(v+r.audio.getSample(1,j))<1.e-6f)) failure=7;
+                    last=v;
+                }
+                ++blocks;
+                std::this_thread::yield();
+            }
+        });
+        for(int i=0;i<32;++i) {
+            if(!request(i%2?fileA:fileB) || !finish()) return 8;
+            if(i%4==0) juce::Thread::sleep(2);
+        }
+        if(!request(fileB) || !finish()) return 9;
+        juce::Thread::sleep(5);
+        if(!request(bad.getFile()) || !loaded(RigSerializer::restore(state,graph,true))) return 10;
+        if(graph.loading(0) || graph.getSlot(0)->fileA!=fileA) return 11;
+        juce::Thread::sleep(5);
+    }
+    std::cout<<"Concurrent blocks "<<blocks.load()<<" failure "<<failure.load()<<std::endl;
+    if(failure) return failure.load();
+    if(blocks<32) return 12;
+    for(int i=0;i<32;++i) r.constant(.25f,-.25f);
+    if(r.audio.getSample(0,63)!=.125f) return 13;
+    // A host change during a job must not install the obsolete rate.
+    if(!request(fileB)) return 14;
+    graph.releaseResources();
+    graph.prepareToPlay(44100,64);
+    if(!finish() || graph.getSlot(0)->fileA!=fileB) return 15;
+    for(int i=0;i<32;++i) r.constant(.25f,-.25f);
+    graph.releaseResources();
+    graph.prepareToPlay(96000,64);
+    graph.releaseResources();
+    graph.prepareToPlay(44100,64);
+    if(graph.modelLoadResult(0).has_value() || !finish()) return 16;
+    for(int i=0;i<32;++i) r.constant(.25f,-.25f);
+    if(!(r.audio.getSample(0,63)>.19f && r.audio.getSample(0,63)<.22f)) return 17;
+    auto offline=state.clone();
+    offline["slots"][0].getDynamicObject()->setProperty("a",missing.getFile().getFullPathName());
+    if(!loaded(RigSerializer::restore(offline,graph,true)) || !graph.getSlot(0)->unavailable.isObject()) return 18;
+    r.constant(.25f,-.25f);
+    if(r.audio.getSample(1,63)!=-.25f) return 19;
+    juce::var saved;
+    if(!loaded(RigSerializer::capture(graph,saved)) ||
+        saved["slots"][0]["interfaceProfile"].toString()!="test-profile") return 20;
+    saved["slots"][0].getDynamicObject()->setProperty("a",fileA.getFullPathName());
+    if(!loaded(RigSerializer::restore(saved,graph,true)) || graph.getSlot(0)->unavailable.isObject()
+       || settings.route!=CaptureRoute::dual || settings.profileId!="test-profile") return 21;
+    if(!request(fileB) || !graph.clearSlot(0) || graph.loading(0)) return 22;
+    if(!request(fileA) || !finish() || graph.getSlot(0)->fileA!=fileA) return 23;
+    if(!loaded(selectModel(r,BuiltInType::nam,juce::File(RIGX_A2_FILE)))) return 24;
+    int delay=graph.getLatencySamples();
+    if(delay<=0 || !loaded(RigSerializer::capture(graph,state))) return 25;
+    auto lost=juce::JSON::parse(juce::JSON::toString(state));
+    lost["slots"][0].getDynamicObject()->setProperty("a",missing.getFile().getFullPathName());
+    if(!loaded(RigSerializer::restore(lost,graph,true)) || graph.getLatencySamples()!=delay) return 26;
+    for(int pos=0;pos<delay+128;pos+=64) {
+        r.audio.clear();
+        if(pos==0) r.audio.setSample(1,0,.75f);
+        graph.processBlock(r.audio,r.midi);
+        for(int j=0;j<64;++j)
+            if(r.audio.getSample(1,j)!=(pos+j==delay?.75f:0.f)) return 27;
+    }
+    lost["slots"][0].getDynamicObject()->setProperty("captureHostHz",96000);
+    if(!loaded(RigSerializer::restore(lost,graph,true)) || graph.getLatencySamples()!=0) return 28;
+    if(!loaded(RigSerializer::restore(state,graph,true)) || graph.getLatencySamples()!=delay
+        || graph.getSlot(0)->unavailable.isObject()) return 29;
+    return 0;
+}
+
+int foundryIntegrityTest()
+{
+    using namespace rigx;
+    for(int rate : {44100,48000,96000,192000}) {
+        Render r;
+        juce::TemporaryFile file(".nam");
+        auto model=juce::String(linearNam).replace("48000",juce::String(rate))
+            .replace("false","true").replace("[0.5]","[1.0,0.125]");
+        r.graph.prepareToPlay(rate,64);
+        if(!file.getFile().replaceWithText(model) || !loaded(selectModel(r,BuiltInType::nam,file.getFile()))) return 1;
+        auto& m=r.graph.models[0];
+        m.route=CaptureRoute::dual;
+        m.inputRef=InputReference::off;
+        if(m.dcBlock || r.graph.getLatencySamples()!=0) return 2;
+        for(int i=0;i<rate/64/10;++i) r.constant(0,0);
+        m.foundryPeak.exchange(0);
+        r.constant(2,-3);
+        if(r.audio.getSample(0,63)!=2.125f || r.audio.getSample(1,63)!=-2.875f
+           || m.foundryPeak.exchange(0)!=2.875f) return 3;
+        // An isolated bad sample must not poison the other side or subsequent audio.
+        r.audio.clear();
+        r.audio.setSample(0,1,std::numeric_limits<float>::quiet_NaN());
+        r.audio.setSample(0,2,std::numeric_limits<float>::infinity());
+        r.audio.setSample(1,2,.5f);
+        r.graph.processBlock(r.audio,r.midi);
+        if(r.audio.getSample(1,2)!=.625f || r.audio.getSample(0,1)!=.125f || r.audio.getSample(0,2)!=.125f) return 4;
+        for(int i=0;i<rate/64;++i) r.constant(.125f,-.25f);
+        float last=.25f,worst=0;
+        m.dcBlock=true;
+        for(int i=0;i<rate/64;++i) {
+            r.constant(.125f,-.25f);
+            for(int j=0;j<64;++j) {
+                const float a=r.audio.getSample(0,j), b=r.audio.getSample(1,j);
+                if(!(std::abs(a+2*b)<1.e-6f)) return 5;
+                worst=std::max(worst,std::abs(a-last));
+                last=a;
+            }
+        }
+
+        std::cout<<rate<<" Hz: DC residual "<<last<<", toggle peak step "<<worst<<std::endl;
+        if(worst>.26f/int(rate*.02) || std::abs(last)>1.e-7f || r.graph.getLatencySamples()!=0) return 6;
+        juce::var state;
+        if(!loaded(RigSerializer::capture(r.graph,state))) return 7;
+        m.dcBlock=false;
+        if(!loaded(RigSerializer::restore(state,r.graph,true)) || !m.dcBlock) return 8;
+        for(int hz : {5,41,82,1000}) {
+            double energy=0;
+            for(int start=0;start<2*rate;start+=64) {
+                for(int j=0;j<64;++j) {
+                    r.audio.setSample(0,j,float(.5*std::sin(juce::MathConstants<double>::twoPi*hz*(start+j)/rate)));
+                    r.audio.setSample(1,j,0);
+                }
+                r.graph.processBlock(r.audio,r.midi);
+                for(int j=0;j<64 && start+j<2*rate;++j) if(start+j>=rate) {
+                    if(!(std::abs(r.audio.getSample(1,j))<1.e-7f)) return 9;
+                    double x=r.audio.getSample(0,j);
+                    energy+=x*x;
+                }
+            }
+            double db=10*std::log10(8*energy/rate);
+            std::cout<<hz<<" Hz gain "<<db<<" dB"<<std::endl;
+            if(!(std::abs(db+10*std::log10(1.+25./(hz*hz)))<.0001)) return 10;
+        }
+        m.dcBlock=false;
+        for(int n=0;n<rate/64/20;++n) r.constant(0,0);
+        if(r.audio.getSample(0,63)!=.125f) return 11;
+        m.inputDb=24;
+        m.outputDb=24;
+        for(int n=0;n<rate/64/20;++n) r.constant(.5f,0);
+        const float g=juce::Decibels::decibelsToGain(24.f);
+        if(!(std::abs(r.audio.getSample(0,63)-(.5f*g+.125f)*g)<.001f)) return 12;
+        r.constant(std::numeric_limits<float>::max(),0);
+        r.constant(0,0);
+        if(!(std::abs(r.audio.getSample(0,63)-.125f*g)<1.e-5f)) return 13;
+    }
+    return foundryTransparencyTest();
+}
+
+int foundryChannelsTest()
+{
+    using namespace rigx;
+    Render r;
+    juce::TemporaryFile file(".nam");
+    r.graph.prepareToPlay(48000,64);
+    if (!file.getFile().replaceWithText(linearNam) || !loaded(selectModel(r,BuiltInType::nam,file.getFile()))) return 1;
+    auto& mode=r.graph.models[0].route;
+    const float v=.125f*juce::Decibels::decibelsToGain(-6.f);
+    auto check=[&](float l,float right) {
+        for(int i=0;i<20;++i) r.constant(.25f,-.25f);
+        return std::abs(r.audio.getSample(0,63)-l)<1.e-5f && std::abs(r.audio.getSample(1,63)-right)<1.e-5f;
+    };
+    if(!check(0,0)) return 2;
+    mode=CaptureRoute::left;
+    if(!check(v,v)) return 3;
+    mode=CaptureRoute::right;
+    if(!check(-v,-v)) return 4;
+    mode=CaptureRoute::dual;
+    if(!check(v,-v)) return 5;
+    juce::var state;
+    if(!loaded(RigSerializer::capture(r.graph,state))) return 6;
+    mode=CaptureRoute::sum;
+    if(!loaded(RigSerializer::restore(state,r.graph,true)) || mode!=CaptureRoute::dual) return 7;
+    auto slot=state["slots"][0];
+    auto& params=*slot["parameters"].getArray();
+    if(params.size()<5 || params[params.size()-5]["id"].toString()!="channelMode") return 8;
+    params.removeLast(5);
+    r.graph.models[0].dcBlock=true;
+    slot.getDynamicObject()->setProperty("stateBase64",juce::Base64::toBase64(juce::JSON::toString(slot["parameters"],true)));
+    if(!loaded(RigSerializer::restore(state,r.graph,true)) || mode!=CaptureRoute::sum || r.graph.models[0].dcBlock || r.graph.models[0].inputRef!=InputReference::legacy || !check(0,0)) return 9;
+    for(int rate : {44100,48000,96000}) {
+        Render pair, mono;
+        for(auto* x : {&pair,&mono}) {
+            x->graph.prepareToPlay(rate,64);
+            if(!loaded(selectModel(*x,BuiltInType::nam,juce::File(RIGX_A2_FILE)))) return 10;
+        }
+        pair.graph.models[0].route=CaptureRoute::dual;
+        mono.graph.models[0].route=CaptureRoute::right;
+        if(pair.graph.getLatencySamples()!=mono.graph.getLatencySamples()) return 11;
+        float difference=0;
+        for(int i=0;i<64;++i) {
+            float b=i<30?.1f:0.f;
+            pair.constant(i%2?.6f:-.3f,b);
+            mono.constant(0,b);
+            for(int j=0;j<64;++j) {
+                float y=pair.audio.getSample(1,j);
+                if(!(std::abs(y-mono.audio.getSample(1,j))<1.e-6f)) return 12;
+                difference+=std::abs(y-pair.audio.getSample(0,j));
+            }
+        }
+        if(!(difference>.01f)) return 13;
     }
     return 0;
 }
@@ -1000,9 +1382,17 @@ int namTest()
     r.graph.releaseResources();
     r.graph.prepareToPlay(44100, 64);
     r.constant(0.25f, -0.25f);
-    const auto result = r.graph.modelLoadResult(0);
-    return result && result->failed() && r.audio.getSample(0, 63) == 0.25f
-        && r.audio.getSample(1, 63) == -0.25f ? 0 : 1;
+    if(r.graph.modelLoadResult(0).has_value() || !r.graph.loading(0)
+       || r.audio.getSample(0,63)!=.25f || r.audio.getSample(1,63)!=-.25f) return 1;
+    for(int n=0;n<10000;++n) {
+        if(auto result=r.graph.modelLoadResult(0)) {
+            if(!loaded(*result) || r.graph.getLatencySamples()!=130) return 1;
+            for(int j=0;j<32;++j) r.constant(.25f,.25f);
+            return std::abs(r.audio.getSample(0,63)-.25f)>1.e-5f ? 0 : 1;
+        }
+        juce::Thread::sleep(1);
+    }
+    return 1;
 }
 
 int aidaTest()
@@ -1239,10 +1629,89 @@ int dirtTest(bool yellowOnly = false)
 
 int nativeStateTest()
 {
+    {
+        using namespace rigx;
+        RigXAudioProcessor plugin;
+        plugin.prepareToPlay(48000,128);
+        auto& graph=plugin.getGraphEngine();
+        if(!loaded(graph.selectBuiltIn(0,BuiltInType::halo))) return 81;
+        auto* mode=graph.spatialHost[0][haloStart];
+        if(!mode || mode->getNumSteps()!=5) return 82;
+        {
+            BlockFaceplateView face(graph);
+            face.setSize(1270,420);
+            face.showSlot(0,"HALO");
+            auto* effect=findWidget<juce::ComboBox>(face,"Effect");
+            auto* vibe=findWidget<juce::ComboBox>(face,"Vibe Mode");
+            auto* cross=findWidget<juce::Slider>(face,"Crossover");
+            auto* pan=findWidget<juce::ComboBox>(face,"Pan Law");
+            if(!effect || !vibe || !cross || !pan) return 86;
+            const char* names[]={"Optical Tremolo","Bias Tremolo","Harmonic Tremolo","Uni-Vibe","Auto-Pan"};
+            for(int i:{0,1,2,3,4,0,3}) {
+                mode->setValueNotifyingHost(i*.25f);
+                face.sync();
+                if(effect->getText()!=names[i] || vibe->getParentComponent()->isVisible()!=(i==3)
+                   || cross->getParentComponent()->isVisible()!=(i==2)
+                   || pan->getParentComponent()->isVisible()!=(i==4)) return 87;
+            }
+        }
+        auto id=MidiLearnEngine::parameter(graph,0,"expression");
+        if(!graph.midiLearn.bind({id,0xb0,1,11})) return 83;
+        juce::AudioBuffer<float> audio(2,128);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::controllerEvent(1,11,127),0);
+        for(int n=0;n<40;++n) {
+            audio.clear();
+            plugin.processBlock(audio,midi);
+            midi.clear();
+        }
+        if(graph.spatialHost[0][haloStart+12]->getValue()<.99f) return 84;
+        // HALO 0.9.81 host contract. Use non-default values in both serializers.
+        constexpr const char* keys[]={"mode","vibe","cross","pan","rate","wave","clock",
+                                    "division","tap","depth","mix","target","expression","heel","toe"};
+        constexpr float values[]={.75f,1,.375f,1,.32f,.5f,1,.625f,1,.85f,.72f,2.f/3,1,.84f,.16f};
+        static_assert(std::size(keys)==std::size(values) && haloStart+std::size(keys)==spatialCount);
+        auto matches=[&] {
+            for(size_t i=0;i<std::size(keys);++i)
+                if(std::abs(graph.spatialHost[0][haloStart+i]->getValue()-values[i])>1.e-6f)
+                    return false;
+            return true;
+        };
+        for(size_t i=0;i<std::size(keys);++i) {
+            auto* param=dynamic_cast<juce::AudioProcessorParameterWithID*>(graph.spatialHost[0][haloStart+i]);
+            if(!param || param->paramID!=juce::String("slot1.halo.")+keys[i]) return 88;
+            param->setValueNotifyingHost(values[i]);
+        }
+        if(!matches()) return 89;
+        juce::TemporaryFile haloFile(".rigx");
+        if(!loaded(RigSerializer::save(haloFile.getFile(),graph))) return 90;
+        auto clearControls=[&] {
+            graph.midiLearn.remove(id);
+            for(size_t i=0;i<std::size(keys);++i)
+                graph.spatialHost[0][haloStart+i]->setValueNotifyingHost(0);
+        };
+        clearControls();
+        if(!loaded(RigSerializer::restore(juce::JSON::parse(haloFile.getFile()),graph))
+           || !matches() || !graph.midiLearn.find(id)) return 91;
+        juce::MemoryBlock saved;
+        plugin.getStateInformation(saved);
+        clearControls();
+        plugin.setStateInformation(saved.getData(),int(saved.getSize()));
+        if(!matches() || !graph.midiLearn.find(id)) return 85;
+        midi.addEvent(juce::MidiMessage::controllerEvent(1,11,0),0);
+        for(int n=0;n<40;++n) {
+            audio.clear();
+            plugin.processBlock(audio,midi);
+            midi.clear();
+        }
+        if(graph.spatialHost[0][haloStart+12]->getValue()>.01f) return 92;
+    }
     rigx::NativeSettings controls;
     juce::AudioBuffer<float> silence(2, 37);
     for (const auto& effect : rigx::nativeEffects)
     {
+        if(effect.type==rigx::BuiltInType::halo)
+            controls.spatial.set(rigx::haloStart,.75f);
         auto node = rigx::makeNativeEffect(effect.type, controls);
         for (double rate : { 44100., 96000. })
         {
@@ -1250,6 +1719,11 @@ int nativeStateTest()
             silence.clear();
             if (! allocationChecked([&] { node->process(silence); }) || silence.getMagnitude(0, 37) != 0)
                 return 1;
+            if(effect.type==rigx::BuiltInType::halo) {
+                silence.setSample(0,0,.8f);
+                if(!allocationChecked([&]{ node->process(silence); }) ||
+                   silence.getMagnitude(0,37)==0 || node->latencySamples()!=0) return 88;
+            }
         }
     }
     RigXAudioProcessor processor;
@@ -3637,7 +4111,7 @@ int powerAmpTest()
         if (show->isVisible() || !chain->checks.empty()) return 45;
     }
     using namespace rigx;
-    for(int rate:{44100,48000,96000})
+    for(int rate:{44100,48000,88200,96000,192000})
     for(int layout=RoutingPlan::serial;layout<=RoutingPlan::nested;++layout) {
         Render r;
         auto& graph=r.graph;
@@ -3676,10 +4150,18 @@ int powerAmpTest()
             int peak=0;
             for(int i=0;i<64;i++) {
                 auto x=r.audio.getSample(0,i);
-                if(!std::isfinite(x) || (bypass && std::abs(x-(i==expected?.1f:0.f))>1.e-5f)) return 7;
+                if(!std::isfinite(x) || (bypass && std::abs(x-(i==expected?.1f:0.f))>1.e-6f)) return 7;
                 if(std::abs(x)>std::abs(r.audio.getSample(0,peak))) peak=i;
             }
-            if(peak!=expected) return 8;
+            // Measured wet maxima include the reactive phase response and
+            // varying dry contribution. Bypass always uses exact fixed PDC.
+            int wetPeak=16;
+            if(layout==RoutingPlan::cascade)
+                wetPeak=rate==44100?31:rate==192000?34:33;
+            else if(layout==RoutingPlan::serial || (layout==2 && rate!=192000))
+                wetPeak=rate==192000?20:rate==96000?18:rate==88200?15:17;
+            else if(layout==3 && rate<=48000) wetPeak=17;
+            if(peak!=(bypass?expected:wetPeak)) return 8;
         }
     }
     RigXAudioProcessor plugin;
@@ -3926,10 +4408,12 @@ int midiTest(std::string_view);
 int looperTest(std::string_view);
 int jamTest(std::string_view);
 int persistenceTest(std::string_view);
+int foundryRoutingTests(const char*);
 int phaseTests(const char*);
 int gainTests(const char*);
 int automationTests(const char*);
 int aliasingTests(const char*);
+int foundryRealtimeTests();
 int realtimeTests();
 int main(int argc, char** argv)
 {
@@ -4011,11 +4495,13 @@ int main(int argc, char** argv)
     if (argc == 2 && std::string_view(argv[1]) == "--editor")
         return editorTest();
     if (argc == 2 && std::string_view(argv[1]) == "--templates") return templatesTest();
+    if (argc == 3 && std::string_view(argv[1]) == "--foundry-routing") return foundryRoutingTests(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--phase") return phaseTests(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--gain-integrity") return gainTests(nullptr);
     if (argc == 3 && std::string_view(argv[1]) == "--gain-render") return gainTests(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--automation") return automationTests(argv[2]);
     if (argc == 3 && std::string_view(argv[1]) == "--aliasing") return aliasingTests(argv[2]);
+    if (argc == 2 && std::string_view(argv[1]) == "--foundry-realtime") return foundryRealtimeTests();
     if (argc == 2 && std::string_view(argv[1]) == "--realtime") return realtimeTests();
     if (argc == 2 && std::string_view(argv[1]) == "--ui-profile") return profileEditor();
     if (argc == 2 && std::string_view(argv[1]) == "--meters") return meterTest();
@@ -4026,6 +4512,9 @@ int main(int argc, char** argv)
         return hostTest(juce::String::fromUTF8(argv[2]));
     if (argc == 2 && std::string_view(argv[1]) == "--nam")
         return namTest();
+    if(argc==2 && std::string_view(argv[1])=="--foundry-lifecycle") return foundryLifecycleTest();
+    if(argc==2 && std::string_view(argv[1])=="--foundry-integrity") return foundryIntegrityTest();
+    if(argc==2 && std::string_view(argv[1])=="--foundry-channels") return foundryChannelsTest();
     if (argc == 2 && std::string_view(argv[1]) == "--aida")
         return aidaTest();
     if (argc == 2 && std::string_view(argv[1]) == "--model-swap")

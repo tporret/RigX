@@ -1,0 +1,24 @@
+HALO optical surrogate - voltage represents normalized state or resistance in megohms
+* Synthetic thermal and CdS dynamics, not a hardware fit.
+Vdrive drive 0 PWL(0 0 50m 0 50.001m 1 350m 1 350.001m 0 700m 0 700.001m 0.65 825m 0.65 825.001m 0 1 0)
+.subckt lag src dst params: up=0.01 down=0.03
+Bflow 0 dst I=(V(src)-V(dst))*if(V(src)>V(dst),1/{up},1/{down})
+Cstate dst 0 1
+Rreturn dst 0 1e12
+.ends lag
+Bpower powerin 0 V=limit((V(drive)-0.08)/0.92,0,1)
+Xlamp powerin lamp lag up=0.009 down=0.047
+Xmemory lamp memory lag up=0.080 down=0.240
+Xone lamp s1 lag up=0.006 down=0.024
+Xtwo lamp s2 lag up=0.008 down=0.032
+Xthree lamp s3 lag up=0.005 down=0.028
+Xfour lamp s4 lag up=0.007 down=0.036
+.func exposure(a,b) {limit(0.9*a+0.1*b,0,1)}
+Br1 r1 0 V=2.79*exp(ln(0.0127/2.79)*pow(exposure(V(s1),V(memory)),0.70))
+Br2 r2 0 V=2.59*exp(ln(0.00686/2.59)*pow(exposure(V(s2),V(memory)),0.75))
+Br3 r3 0 V=3.32*exp(ln(0.00769/3.32)*pow(exposure(V(s3),V(memory)),0.65))
+Br4 r4 0 V=4.16*exp(ln(0.00622/4.16)*pow(exposure(V(s4),V(memory)),0.80))
+.options plotwinsize=0 numdgt=15 reltol=1e-6
+.save V(lamp) V(memory) V(r1) V(r2) V(r3) V(r4)
+.tran 0 1 0 10u
+.end

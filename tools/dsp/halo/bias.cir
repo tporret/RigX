@@ -1,0 +1,23 @@
+6G3 reduced common grid bias and push-pull differential output
+.param U=14.5833333333333
+Vw w 0 SINE(-26 {U} 4)
+Ra w ga 220k
+Rb w gb 220k
+Ca ga 0 100n
+Cb gb 0 100n
+* Frozen differential drive probes superimposed after common-mode filtering.
+.func plate(g,d) {0.035*pow(max(0,1+(g+26+d)/U),1.5)}
+.subckt pair a b out params: drive=1
+Bdiff 0 out I=plate(V(a),{drive})-plate(V(b),{-drive})
+Rload out 0 2k
+Rp1 out 0 65k
+Rp2 out 0 65k
+.ends pair
+Xquiet ga gb quiet pair drive=0.125
+Xmid ga gb mid pair drive=3
+Xhot ga gb hot pair drive=9
+Bidle idle 0 V=plate(V(ga),0)
+.save V(ga) V(gb) V(idle) V(quiet) V(mid) V(hot)
+.options plotwinsize=0 numdgt=15 reltol=1e-7
+.tran 0 500m 0 10u
+.end
